@@ -1,4 +1,4 @@
-# PRD: PROGO Absensi V4 (Supabase + Cloudflare Pages PWA)
+# PROGO Absensi V4 (Supabase + Cloudflare Pages PWA)
 
 ## 1. Ringkasan Proyek & Kendala Pengembangan
 - **Nama Aplikasi:** PROGO Absensi
