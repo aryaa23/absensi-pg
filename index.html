@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>PROGO Absensi</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="lock" class="screen" hidden>
+    <div class="logo" data-logo></div>
+    <h1>PROGO Absensi</h1>
+    <select id="nama" hidden></select>
+    <p id="pesan" class="pesan" aria-live="polite"></p>
+    <div id="titik" class="titik"></div>
+    <div id="keypad" class="keypad"></div>
+    <button id="ganti-akun" class="link" hidden>Masuk sebagai orang lain</button>
+    <button class="install btn" hidden>Install Aplikasi</button>
+    <footer>Made with ☕ by <a href="https://linktr.ee/ryaagoods" target="_blank" rel="noopener">RyaaGoods</a></footer>
+  </section>
+
+  <section id="main" hidden>
+    <header>
+      <div><strong>PROGO Absensi</strong><small id="jam">--:--:--</small></div>
+      <button id="tema" class="icon-btn" aria-label="Ganti tema">◐</button>
+      <button id="keluar" class="icon-btn">Keluar</button>
+    </header>
+    <main>
+      <div id="isi"></div>
+      <button class="install btn" hidden>Install Aplikasi</button>
+      <footer>Made with ☕ by <a href="https://linktr.ee/ryaagoods" target="_blank" rel="noopener">RyaaGoods</a></footer>
+    </main>
+    <nav id="nav"></nav>
+  </section>
+
+  <div id="loading" class="screen"><div class="skeleton"></div><div class="skeleton"></div></div>
+
+  <script src="config.js"></script>
+  <script src="logo.js"></script>
+  <script src="api.js"></script>
+  <script src="pin.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
