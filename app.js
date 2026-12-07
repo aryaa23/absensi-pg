@@ -1,9 +1,29 @@
-// Kerangka aplikasi: sesi, tab, jam server, tema, idle, install
+// Kerangka aplikasi: sesi, navigasi tab, jam server, tema, idle, install, pembaruan
 (() => {
   const $ = id => document.getElementById(id);
-  const TAB = ['Absen', 'Publik', 'Riwayat & Lembur', 'Profil'];
-  let sesi = null, selisih = 0, terakhir = Date.now();
+  let sesi = null, aktif = null, terakhir = Date.now();
 
+  // Tab yang belum dibuat (Tahap 6B dan Fase 7)
+  const segera = (judul, isi, ik) => ({
+    tampil(el) {
+      el.replaceChildren(h('div', { class: 'card kosong' }, ikon(ik), h('h3', { text: judul }), h('p', { text: isi })));
+    },
+    tutup() {}
+  });
+  const modul = {
+    riwayat: () => (typeof TabRiwayat !== 'undefined' ? TabRiwayat : segera('Riwayat & Lembur', 'Segera hadir di Tahap 6B.', 'calendar')),
+    profil: () => (typeof TabProfil !== 'undefined' ? TabProfil : segera('Profil', 'Segera hadir di Tahap 6B.', 'user')),
+    admin: () => (typeof TabAdmin !== 'undefined' ? TabAdmin : segera('Panel Admin', 'Dikerjakan di Fase 7: koreksi absensi, kelola user & shift, laporan.', 'shield'))
+  };
+  const TAB = [
+    { id: 'Absen', label: 'Absen', ikon: 'clock', modul: () => TabAbsen },
+    { id: 'Publik', label: 'Publik', ikon: 'users', modul: () => TabPublik },
+    { id: 'Riwayat & Lembur', label: 'Riwayat', ikon: 'calendar', modul: modul.riwayat },
+    { id: 'Profil', label: 'Profil', ikon: 'user', modul: modul.profil },
+    { id: 'Admin', label: 'Admin', ikon: 'shield', modul: modul.admin }
+  ];
+
+  // ---------- tema ----------
   function tema(t) {
     document.documentElement.dataset.theme = t;
     localStorage.setItem('progo_tema', t);
@@ -12,38 +32,51 @@
   tema(localStorage.getItem('progo_tema') || 'dark');
   $('tema').onclick = () => tema(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 
-  function bukaTab(nama) {
-    [...$('nav').children].forEach(b => b.classList.toggle('aktif', b.textContent === nama));
-    const kartu = document.createElement('div');
-    kartu.className = 'card';
-    const h = document.createElement('h2');
-    h.textContent = nama;
-    const p = document.createElement('p');
-    p.textContent = `Halo, ${sesi.user.name}. Isi tab ini dibuat di fase berikutnya.`;
-    kartu.append(h, p);
-    $('isi').replaceChildren(kartu);
+  // ---------- navigasi ----------
+  function bukaTab(id) {
+    const tab = TAB.find(t => t.id === id);
+    if (!tab) return;
+    aktif?.modul().tutup?.();
+    aktif = tab;
+    [...$('nav').children].forEach(b => {
+      const on = b.dataset.id === id;
+      b.classList.toggle('aktif', on);
+      b.setAttribute('aria-current', on ? 'page' : 'false');
+    });
+    const wadah = h('div', { class: 'tab fade-in' });
+    $('isi').replaceChildren(wadah);
+    window.scrollTo(0, 0);
+    tab.modul().tampil(wadah);
+    sessionStorage.setItem('progo_tab', id);
   }
 
-  // Ambil jam server sekali, lalu tampilkan berjalan (jam HP tidak dipakai sebagai acuan)
+  // ---------- jam server ----------
   async function sinkron() {
-    const r = await rpc('rpc_status', { p_token: sesi.token, p_device: deviceToken() });
-    selisih = Date.parse(r.server_time) - performance.now();
+    const r = await panggil('rpc_status');
+    Clock.set(r.server_time);
   }
 
   setInterval(() => {
     if (!sesi) return;
     if (Date.now() - terakhir > CONFIG.IDLE_MENIT * 60000) return keluar('Keluar otomatis karena tidak aktif');
-    if (selisih) $('jam').textContent = new Date(performance.now() + selisih)
-      .toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false }) + ' WIB';
+    $('jam').textContent = F.jamDetik(Clock.now()) + ' WIB';
   }, 1000);
+
   document.addEventListener('pointerdown', () => {
     // cek dulu sebelum memperbarui, agar sesi basi tidak hidup lagi
     if (sesi && Date.now() - terakhir > CONFIG.IDLE_MENIT * 60000) keluar('Keluar otomatis karena tidak aktif');
     terakhir = Date.now();
   }, true);
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && sesi) sinkron().catch(() => {});
+  });
+  window.addEventListener('sesi-habis', () => { if (sesi) keluar('Sesi berakhir, masukkan PIN lagi'); });
+
+  // ---------- masuk / keluar ----------
   async function masuk(data) {
     sesi = data;
+    setSesi(data);
     terakhir = Date.now();
     sessionStorage.setItem('progo_sesi', JSON.stringify(data));
     try {
@@ -51,23 +84,26 @@
     } catch (e) {
       return keluar('Sesi berakhir, masukkan PIN lagi');
     }
-    const tab = data.user.role === 'USER' ? TAB : [...TAB, 'Admin'];
-    $('nav').replaceChildren(...tab.map(nama => {
-      const b = document.createElement('button');
-      b.textContent = nama;
-      b.onclick = () => bukaTab(nama);
-      return b;
-    }));
+    const daftar = data.user.role === 'USER' ? TAB.slice(0, 4) : TAB;
+    $('nav').replaceChildren(...daftar.map(t => h('button', {
+      type: 'button', 'data-id': t.id, onclick: () => bukaTab(t.id)
+    }, ikon(t.ikon), h('span', { text: t.label }))));
     $('lock').hidden = true;
     $('main').hidden = false;
-    bukaTab('Absen');
+    const terakhirTab = sessionStorage.getItem('progo_tab');
+    aktif = null;
+    bukaTab(daftar.some(t => t.id === terakhirTab) ? terakhirTab : 'Absen');
   }
 
   function keluar(teks) {
     if (sesi) rpc('rpc_logout', { p_token: sesi.token, p_device: deviceToken() }).catch(() => {});
+    Sheet.tutupSemua();
+    aktif?.modul().tutup?.();
+    aktif = null;
     sesi = null;
-    selisih = 0;
+    setSesi(null);
     sessionStorage.removeItem('progo_sesi');
+    sessionStorage.removeItem('progo_tab');
     $('isi').replaceChildren();
     $('nav').replaceChildren();
     $('main').hidden = true;
@@ -75,7 +111,7 @@
   }
   $('keluar').onclick = () => keluar();
 
-  // Tombol install PWA
+  // ---------- install PWA ----------
   let promptInstall;
   const tombol = document.querySelectorAll('.install');
   window.addEventListener('beforeinstallprompt', e => {
@@ -90,7 +126,14 @@
     };
   });
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  // ---------- service worker + info pembaruan ----------
+  if ('serviceWorker' in navigator) {
+    const adaPengendali = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js');
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (adaPengendali) Toast.tampil('Versi baru tersedia', 'info', { tetap: true, aksi: { label: 'Muat ulang', fn: () => location.reload() } });
+    });
+  }
 
   PinLock.init(masuk);
   const lama = sessionStorage.getItem('progo_sesi');

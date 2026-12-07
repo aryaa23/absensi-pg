@@ -16,9 +16,23 @@ async function rpc(nama, data = {}) {
     method: 'POST',
     cache: 'no-store',
     headers: { apikey: CONFIG.SUPABASE_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(data)
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined
   });
   const hasil = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(hasil?.message || 'Gagal menghubungi server');
+  if (!res.ok) {
+    const pesan = hasil?.message || 'Gagal menghubungi server';
+    if (/SESI_TIDAK_VALID/.test(pesan)) window.dispatchEvent(new Event('sesi-habis'));
+    throw new Error(pesan);
+  }
   return hasil;
+}
+
+// Sesi aktif: dipakai semua tab
+let _sesi = null;
+function setSesi(s) { _sesi = s; }
+function penggunaIni() { return _sesi?.user || null; }
+function panggil(nama, args = {}) {
+  if (!_sesi) return Promise.reject(new Error('SESI_TIDAK_VALID'));
+  return rpc(nama, { p_token: _sesi.token, p_device: deviceToken(), ...args });
 }
