@@ -10,17 +10,14 @@
     },
     tutup() {}
   });
-  const modul = {
-    riwayat: () => (typeof TabRiwayat !== 'undefined' ? TabRiwayat : segera('Riwayat & Lembur', 'Segera hadir di Tahap 6B.', 'calendar')),
-    profil: () => (typeof TabProfil !== 'undefined' ? TabProfil : segera('Profil', 'Segera hadir di Tahap 6B.', 'user')),
-    admin: () => (typeof TabAdmin !== 'undefined' ? TabAdmin : segera('Panel Admin', 'Dikerjakan di Fase 7: koreksi absensi, kelola user & shift, laporan.', 'shield'))
-  };
+  // File tab yang tidak termuat (belum ter-upload ke GitHub) tampil jelas, bukan layar kosong
+  const hilang = file => segera('File belum termuat', `${file} belum ada di GitHub atau gagal dimuat. Upload file itu ke halaman utama repo, tunggu deploy selesai, lalu muat ulang.`, 'alert');
   const TAB = [
-    { id: 'Absen', label: 'Absen', ikon: 'clock', modul: () => TabAbsen },
-    { id: 'Publik', label: 'Publik', ikon: 'users', modul: () => TabPublik },
-    { id: 'Riwayat & Lembur', label: 'Riwayat', ikon: 'calendar', modul: modul.riwayat },
-    { id: 'Profil', label: 'Profil', ikon: 'user', modul: modul.profil },
-    { id: 'Admin', label: 'Admin', ikon: 'shield', modul: modul.admin }
+    { id: 'Absen', label: 'Absen', ikon: 'clock', modul: () => (typeof TabAbsen !== 'undefined' ? TabAbsen : hilang('tab-absen.js')) },
+    { id: 'Publik', label: 'Publik', ikon: 'users', modul: () => (typeof TabPublik !== 'undefined' ? TabPublik : hilang('tab-publik.js')) },
+    { id: 'Riwayat & Lembur', label: 'Riwayat', ikon: 'calendar', modul: () => (typeof TabRiwayat !== 'undefined' ? TabRiwayat : hilang('tab-riwayat.js')) },
+    { id: 'Profil', label: 'Profil', ikon: 'user', modul: () => (typeof TabProfil !== 'undefined' ? TabProfil : hilang('tab-profil.js')) },
+    { id: 'Admin', label: 'Admin', ikon: 'shield', modul: () => (typeof TabAdmin !== 'undefined' ? TabAdmin : segera('Panel Admin', 'Dikerjakan di Fase 7: koreksi absensi, kelola user & shift, laporan.', 'shield')) }
   ];
 
   // ---------- tema ----------
@@ -46,7 +43,12 @@
     const wadah = h('div', { class: 'tab fade-in' });
     $('isi').replaceChildren(wadah);
     window.scrollTo(0, 0);
-    tab.modul().tampil(wadah);
+    try {
+      tab.modul().tampil(wadah);
+    } catch (e) {
+      wadah.replaceChildren(h('div', { class: 'card kosong' }, ikon('alert'),
+        h('h3', { text: 'Gagal membuka tab' }), h('p', { text: String(e.message || e) })));
+    }
     sessionStorage.setItem('progo_tab', id);
   }
 
