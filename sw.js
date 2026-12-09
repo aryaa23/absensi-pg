@@ -1,6 +1,6 @@
 // Naikkan versi setiap kali ada file yang diubah
-const CACHE = 'progo-v7';
-const ASET = ['./', 'index.html', 'style.css', 'config.js', 'logo.js', 'api.js', 'ui.js',
+const CACHE = 'progo-v8';
+const ASET = ['./', 'index.html', 'style.css', 'config.js', 'logo.js', 'logo.png', 'api.js', 'ui.js',
   'tab-absen.js', 'tab-publik.js', 'tab-riwayat.js', 'tab-profil.js', 'tab-admin.js', 'pin.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
