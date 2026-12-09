@@ -1,144 +1,205 @@
-# PROGO Absensi V4 (Supabase + Cloudflare Pages PWA)
+<div align="center">
 
-## 1. Ringkasan Proyek & Kendala Pengembangan
-- **Nama Aplikasi:** PROGO Absensi
-- **Tujuan:** Aplikasi absensi karyawan berbasis web (*mobile-first* Progressive Web App) dengan pengalaman layaknya aplikasi Android native, perhitungan jam kerja/telat/lembur otomatis, dan pengelolaan penuh langsung dari web tanpa spreadsheet manual.
-- **Tech Stack:**
-  - **Backend & Database:** Supabase Free Tier (PostgreSQL, RPC / Postgres Functions, `pgcrypto`, Row Level Security).
-  - **Frontend Hosting:** Cloudflare Pages (Static HTML, Vanilla CSS/JS — tanpa *build tools* / `npm`).
-  - **Source Control & Maintenance:** GitHub + GitHub Actions (*scheduled ping* tiap 3 hari untuk mencegah *auto-pause* Supabase Free Tier).
-- **Kendala Workflow:** Seluruh pengerjaan kode, pengelolaan Supabase, dan manajemen GitHub dilakukan **100% melalui smartphone Android** (tanpa PC/laptop). Kode wajib modular, rapi per file, dan siap *copy-paste*.
-- **Branding & Logo Sementara:**
-  - **Logo:** Dilewati dulu karena belum dibuat. Gunakan placeholder ikon SVG geometris + tipografi tegas di UI, serta ikon monogram huruf sederhana pada `manifest.json` agar fitur *Install App* PWA tetap aktif (dibuat dalam 1 komponen terpisah agar mudah diganti nanti).
-  - **Footer:** Tampil konsisten di layar kunci PIN dan bagian bawah halaman utama: `Made with ☕ by RyaaGoods` (tautan ke `https://linktr.ee/ryaagoods`).
+<img src="logo.png" alt="PROGO Absensi" width="120">
 
----
+# PROGO Absensi
 
-## 2. Alur Masuk Satu Pintu (Single-Gate PIN) & Hak Akses
+**Aplikasi absensi karyawan berbasis PWA, rasa aplikasi native.**
+Login cukup PIN, absen berbasis GPS, lembur dihitung otomatis.
 
-**Sistem tidak menggunakan role `EMPLOYEE` dan tidak memiliki halaman login email/password terpisah.** Semua orang masuk lewat **1 Layar Kunci PIN** di awal sesi, lalu tampilan tab otomatis menyesuaikan level akses dari server:
+![PWA](https://img.shields.io/badge/PWA-installable-red?style=flat-square)
+![Frontend](https://img.shields.io/badge/frontend-vanilla%20JS-black?style=flat-square)
+![Backend](https://img.shields.io/badge/backend-Supabase%20Postgres-3ECF8E?style=flat-square)
+![Hosting](https://img.shields.io/badge/hosting-Cloudflare%20Pages-F38020?style=flat-square)
+![Biaya](https://img.shields.io/badge/biaya-Rp%200-brightgreen?style=flat-square)
 
-### 2.1 Level Akses
-1. **`USER` (Pengguna / Karyawan Biasa — PIN 4 Digit):**
-   - Sekali memasukkan PIN yang valid, langsung bisa mengakses **4 Tab:** `Absen`, `Publik`, `Riwayat & Lembur`, dan `Profil`.
-   - Tab `Admin` **dihilangkan / tidak dirender sama sekali** di tampilan `USER`.
-2. **`ADMIN` (PIN 6 Digit):**
-   - Masuk lewat layar PIN yang sama, otomatis memunculkan **Tab ke-5 (`Admin`)**.
-   - Hak di tab `Admin`: Koreksi absensi & sesi lupa check-out, manajemen data user/karyawan (CRUD), manajemen shift (CRUD), rekap & export laporan (CSV/XLSX/WA).
-3. **`OWNER` (PIN 6 Digit):**
-   - Masuk lewat layar PIN yang sama, memunculkan **Tab `Admin`** dengan hak akses penuh.
-   - Hak tambahan khusus `OWNER`: Cek & pencairan/tandai bayar lembur, pengaturan sistem (`Config` + ambil lokasi GPS kantor otomatis), melihat penuh `Audit Log`, dan unduh `Full Backup`.
-
-### 2.2 Keamanan Server (Zero-Trust Frontend)
-- **Waktu Server:** Wajib memakai `now() AT TIME ZONE 'Asia/Jakarta'` dari database PostgreSQL. Jam HP tidak pernah dipercaya.
-- **Sesi & Konfirmasi Absen:**
-  - Login PIN menerbitkan `session_token` sementara (berlaku 12 jam atau sampai tombol *Keluar* ditekan / *idle timeout*).
-  - Saat menekan tombol **Check-In** atau **Check-Out**, pengguna tetap diminta **konfirmasi ulang PIN** satu kali agar HP yang tertinggal dalam keadaan terbuka tidak bisa disalahgunakan orang lain.
-- **Anti Brute-Force (Rate Limit):** Salah memasukkan PIN **5 kali berturut-turut** otomatis mengunci percobaan login selama **15 menit** di sisi server.
-- **Row Level Security (RLS):**
-  - Akses langsung (`SELECT/INSERT/UPDATE/DELETE`) dari `anon` ke seluruh tabel inti **ditutup total**.
-  - Seluruh pembacaan dan perubahan data wajib melalui **Postgres RPC Functions (`SECURITY DEFINER`)** yang memvalidasi `session_token`, `device_token`, dan level akses (`USER` / `ADMIN` / `OWNER`).
+</div>
 
 ---
 
-## 3. Aturan Bisnis & Logika Operasional
+## Isi
 
-### 3.1 Validasi GPS & Radius Lokasi
-- Mendukung tabel `locations` (siap skala multi-lokasi/cabang di masa depan) dengan parameter: `lat`, `lng`, `radius_meter` (default `50`), dan `max_accuracy_meter` (default `100`).
-- **Validasi Server:** Jika akurasi GPS buruk (`accuracy_m > max_accuracy_meter`) atau jarak Haversine melebihi `radius_meter`, absensi otomatis ditolak.
-- **Indikator UI:** Sebelum menekan absen, layar menampilkan status GPS *real-time* (jarak meter ke kantor & akurasi sinyal HP).
-- **Bukti Log:** Koordinat aktual (`lat`, `lng`), jarak (`distance_m`), dan akurasi (`accuracy_m`) saat check-in dan check-out disimpan permanen di log.
-
-### 3.2 Batas Perangkat (Maksimal 2 HP)
-- Browser HP otomatis membuat UUID `device_token` di `localStorage`.
-- Setiap user maksimal dapat terhubung ke **2 perangkat** secara otomatis tanpa perlu *approval* awal Admin.
-- Perangkat ke-3 ditolak otomatis sampai Admin/Owner menghapus/mereset salah satu slot perangkat.
-- Di tab `Profil`, user bisa melihat daftar perangkat terdaftar miliknya dan memberi label nama (misal *"HP Utama"*), namun **tidak bisa menghapus slot perangkat sendiri**.
-
-### 3.3 Sistem Shift (Fleksibel & Jam Tetap Lintas Tengah Malam)
-- **Shift Fleksibel (contoh: PROBOX):** Jam masuk bebas, **tidak ada perhitungan telat**, target kerja **8 jam**.
-- **Shift Jam Tetap (contoh: GOKU Pagi `08:00–17:00`, Siang, Malam Lintas Hari):** Target kerja **9 jam**, mendukung shift melewati pukul `00:00`.
-- **Pilih Shift Saat Check-In:** Otomatis memilih `default_shift_id` milik user, tetapi tetap menyediakan pilihan dropdown shift aktif lain jika sedang tukar jadwal (*rolling*).
-
-### 3.4 Keterlambatan, Pulang Cepat, Jam Kerja & Lembur Otomatis
-- **Keterlambatan (`menit_telat`):** Khusus shift jam tetap, **tanpa grace period** (telat 1 menit tetap dihitung telat).
-- **Jam Kerja Aktual (`total_kerja_menit`):** Selisih waktu server check-out dikurangi check-in.
-- **Pulang Cepat (`menit_pulang_cepat`):** Dihitung jika durasi kerja aktual lebih pendek dari target shift.
-- **Lembur Otomatis (`total_lembur_menit`):**
-  - Kelebihan jam kerja di atas target shift baru dihitung lembur jika mencapai ambang minimal **`min_lembur_menit`** (konfigurabel, default `30` menit).
-  - Maksimal lembur dibatasi **`max_lembur_jam`** (default `4` jam / `240` menit per sesi).
-
-### 3.5 Jeda Keamanan (Cooldown)
-1. **Jeda Setelah Check-In (`cooldown_pulang_menit`, default `5` menit):** Mengunci tombol Check-Out sesaat setelah masuk untuk mencegah *double-tap* tidak sengaja.
-2. **Jeda Setelah Check-Out (`cooldown_masuk_jam`, konfigurabel, misal `2–4` jam):** Mengunci tombol Check-In selama beberapa jam setelah absen pulang berhasil sebelum user bisa memulai sesi baru.
-
-### 3.6 Penanganan Lupa Check-Out (Langsung Check-In, Tanpa Auto-Close Cron)
-- **Batas Wajar Sesi:** **`Target Jam Pulang Shift + 5 Jam`** (mengamankan shift normal 8–9 jam dan shift malam lintas tengah malam agar tidak salah dianggap lupa pulang).
-- **Di bawah batas wajar:** User menekan tombol Check-Out normal dan jam kerja/lembur dihitung otomatis.
-- **Melewati batas wajar (lupa check-out):**
-  1. User **tidak perlu absen pulang dulu**. Saat datang dan langsung menekan **Check-In** untuk sesi berikutnya, server otomatis menutup sesi sebelumnya dengan status **`LUPA_CHECKOUT`** dan mengunci **jam kerja = `0` serta lembur = `0`**, lalu langsung mencatat Check-In yang baru.
-  2. Di tab `Admin`, sesi berstatus `LUPA_CHECKOUT` ditandai khusus agar mudah dicari. Admin/Owner dapat mengedit jam pulang sebenarnya, lalu sistem otomatis menghitung ulang jam kerja & lembur sekaligus mencatat koreksi ke `audit_logs`.
-
-### 3.7 Pergantian Bulan & Siklus Cutoff
-- Data bulan sebelumnya **tidak pernah dihapus/di-reset**. Setiap log diberi label **`periode` (`YYYY-MM`)** berdasarkan pengaturan **`tanggal_cutoff`** (1–28).
-- Shift malam yang melintasi pergantian bulan (masuk tgl 31 malam, pulang tgl 1 pagi) masuk ke periode **tanggal Check-In**.
-- Begitu masuk tanggal cutoff bulan baru, hitungan tampilan otomatis mulai dari `0` untuk periode berjalan, sementara arsip bulan-bulan sebelumnya tetap bisa diakses melalui dropdown filter periode.
-
-### 3.8 Cek & Pembayaran Lembur (User & Owner)
-- **Sisi User (`Riwayat & Lembur`):** Menampilkan rincian tanggal lembur pada periode cutoff berjalan, durasi per tanggal (menit & jam), total akumulasi lembur, serta status pembayaran (**`BELUM_DIBAYAR`** / **`SUDAH_DIBAYAR`**).
-- **Sisi Owner (`Admin > Rekap Lembur`):**
-  - Menampilkan rekap total menit & jam lembur per user per periode cutoff.
-  - Menyediakan pengaturan opsional **`tarif_lembur_per_jam`** (Rupiah) untuk menghitung estimasi nominal yang harus dibayarkan.
-  - Menyediakan tombol **"Tandai Sudah Dibayar"** per user per periode (otomatis memperbarui status di tab user dan tercatat di `audit_logs` agar tidak terbayar ganda).
+- [Fitur](#-fitur)
+- [Cara kerja singkat](#-cara-kerja-singkat)
+- [Level akses](#-level-akses)
+- [Aturan absensi dan lembur](#-aturan-absensi-dan-lembur)
+- [Struktur file](#-struktur-file)
+- [Pasang dari nol](#-pasang-dari-nol)
+- [Update aplikasi](#-update-aplikasi)
+- [Perawatan rutin](#-perawatan-rutin)
+- [Kalau ada masalah](#-kalau-ada-masalah)
 
 ---
 
-## 4. Rincian Fitur Per Tab (Full CRUD di Web)
+## ✨ Fitur
 
-1. **Tab `Absen`:**
-   - Status GPS *real-time* (jarak meter & akurasi), dropdown pilihan shift, kolom **Keterangan Opsional** (dilengkapi tombol cepat `✕` hapus teks), tombol Check-In / Check-Out + timer *cooldown*, dan modal konfirmasi PIN.
-   - *(Tidak ada pengajuan formal Alpa/Izin/Sakit/Cuti; catatan cukup ditulis di kolom keterangan opsional).*
-2. **Tab `Publik`:**
-   - Papan kehadiran hari ini: ringkasan jumlah hadir vs belum absen, daftar nama user aktif, divisi, shift, jam masuk, jam pulang, dan status hari ini.
-   - **Privasi:** Tidak menampilkan PIN, token HP, titik koordinat GPS, menit telat, maupun nominal lembur.
-3. **Tab `Riwayat & Lembur`:**
-   - Filter periode cutoff, kartu ringkasan pribadi (Total Hadir, Menit Telat, Jam Kerja, Total Lembur), daftar rincian lembur + status pembayaran (`BELUM_DIBAYAR` / `SUDAH_DIBAYAR`), dan histori absensi harian pribadi.
-4. **Tab `Profil`:**
-   - Ganti PIN pribadi (wajib masukkan PIN lama + PIN baru 2x).
-   - Melihat daftar slot HP terdaftar (maks 2) dan mengganti label nama perangkat.
-5. **Tab `Admin` (Hanya muncul untuk `ADMIN` & `OWNER`):**
-   - **Koreksi Absensi & Lupa Check-Out:** Filter sesi bermasalah, edit jam masuk/pulang/shift/status dengan alasan wajib (tersimpan ke `audit_logs`).
-   - **Kelola User/Karyawan (CRUD):** Tambah user, edit nama/divisi/shift default/level akses, reset PIN lupa, cabut/reset slot HP, dan **hapus user** (*hard delete* jika belum pernah ada histori log; *soft delete*/nonaktif jika sudah punya histori absen/lembur).
-   - **Kelola Shift (CRUD):** Tambah, ubah jam/target, atau nonaktifkan shift.
-   - **Rekap & Laporan:** Filter periode cutoff, **Export CSV/XLSX**, dan tombol **Salin Ringkasan WhatsApp**.
-   - **Khusus `OWNER`:** Rekap & Tandai Bayar Lembur + Tarif Lembur/Jam, Pengaturan Sistem (`Config` + tombol **"Ambil Lokasi Kantor Saat Ini"** via GPS), lihat **Audit Log** (tidak bisa dihapus), dan **Export Full Backup (JSON/CSV)**.
+**Untuk semua karyawan**
+- 🔐 Login cukup **ketik PIN lalu ✓**, tanpa pilih nama
+- 📍 Check-In / Check-Out dengan **GPS** dan batas radius kantor
+- ✅ Konfirmasi singkat sebelum absen (shift, waktu, jarak, keterangan), tanpa ketik PIN ulang
+- 👥 Papan kehadiran hari ini: Semua, Hadir, Pulang
+- 📅 Riwayat per periode, ringkasan telat, jam kerja, lembur, dan status pembayaran
+- 👤 Ganti PIN, beri nama HP, tema terang atau gelap
 
----
+**Untuk Admin**
+- ✏️ Koreksi absensi (alasan wajib, hitung ulang otomatis, filter *Lupa Check-Out*)
+- 🧑‍💼 Kelola user: tambah, ubah, reset PIN, cabut HP, nonaktifkan atau hapus
+- 🕒 Kelola shift: jam, target, aktif atau nonaktif
+- 📊 Laporan per periode, kirim ke WhatsApp, unduh CSV
 
-## 5. Konsep UI Ala Aplikasi Native & Spesifikasi PWA
-- **App-Like Layout:** `display: standalone`, mendukung `env(safe-area-inset-top/bottom)`, mengunci *pinch-to-zoom* dan *overscroll bounce* agar tidak terasa seperti halaman browser.
-- **Navigasi & Interaksi Jempol:**
-  - *Sticky Glass Header* (nama aplikasi, jam server live, toggle **Dark / Light Mode**, tombol Keluar).
-  - *Bottom Navigation Bar* (4 tab untuk `USER`, 5 tab untuk `ADMIN`/`OWNER`).
-  - *Slide-Up Bottom Sheet* untuk detail modal, pilihan shift, dan konfirmasi.
-  - *Custom On-Screen Numeric Keypad* untuk input PIN 4/6 digit + efek getar halus (`navigator.vibrate`) + *skeleton loader*.
-- **Service Worker (`sw.js`):**
-  - **Cache-First / Stale-While-Revalidate:** Khusus aset statis tampilan (`index.html`, CSS, JS, ikon).
-  - **Network-Only (Wajib):** Untuk seluruh panggilan API ke Supabase agar jam server, status absen, dan *cooldown* tidak pernah menampilkan data basi.
-  - Dilengkapi tombol **"Install Aplikasi"** (`beforeinstallprompt`).
+**Khusus Owner**
+- 💰 Lembur: nominal per orang dan tandai sudah dibayar
+- ⚙️ Pengaturan: tarif, batas lembur, jeda absen, cut-off, lokasi kantor
+- 🧾 Audit Log lengkap dan unduh backup JSON
+- 🗑️ Hapus user permanen beserta riwayatnya (dengan konfirmasi ketik nama)
+
+**Teknis**
+- 📲 Bisa dipasang ke layar utama HP, dibuka layar penuh seperti aplikasi
+- ⚡ Service worker: cepat dan hemat data, update otomatis
+- 🌗 Tema terang dan gelap, tombol Back HP berfungsi di semua panel
+- 🔄 Keep-alive otomatis supaya Supabase Free tidak tertidur
 
 ---
 
-## 6. Struktur Tabel Database & Pembagian 7 Fase Pengerjaan
+## 🧠 Cara kerja singkat
 
-### Daftar Tabel Inti (Supabase PostgreSQL)
-`locations`, `shifts`, `users`, `user_devices`, `sessions`, `attendance_logs`, `overtime_payouts`, `audit_logs`, `app_config`.
+```
+ HP karyawan (PWA)            Cloudflare Pages            Supabase (Postgres)
+┌────────────────┐  muat file ┌────────────────┐         ┌──────────────────────┐
+│ HTML/CSS/JS    │◄───────────│ file statis    │         │ tabel (terkunci RLS) │
+│ tanpa data     │            └────────────────┘         │ fungsi rpc_* (aman)  │
+│ rahasia        │──── panggil fungsi rpc_* + token ────►│ semua aturan bisnis  │
+└────────────────┘                                       └──────────────────────┘
+        ▲
+        └── GitHub: upload file → Cloudflare otomatis deploy
+```
 
-### Pembagian Fase (1 Fase = 1 Chat Baru agar Hemat Limit AI)
-- **Fase 1 (SQL):** Pembuatan seluruh tabel inti, ekstensi `pgcrypto`, indeks, dan data awal (*seed* lokasi, 3 shift dasar, config default, dan 1 akun `OWNER` PIN 6 digit).
-- **Fase 2 (SQL):** RPC Login PIN 4/6 digit, *device binding* maks 2 HP, *rate limit* salah PIN 5x, penguncian RLS ketat, dan RPC Tab Publik.
-- **Fase 3 (SQL):** RPC Check-In, Check-Out, validasi GPS & akurasi, logika `LUPA_CHECKOUT` (target pulang + 5 jam), *cooldown* masuk & pulang, perhitungan telat/lembur, dan cutoff bulanan.
-- **Fase 4 (SQL):** RPC Tab Riwayat & Lembur, Tab Profil (ganti PIN & label HP), serta RPC Admin/Owner (CRUD user & shift, koreksi + `audit_logs`, tandai bayar lembur, config, full backup).
-- **Fase 5 (Frontend):** Kerangka PWA (`index.html`, `manifest.json`, `sw.js`), desain CSS ala aplikasi native (Dark/Light mode), `config.js`, client Supabase, dan Layar Kunci PIN Keypad.
-- **Fase 6 (Frontend):** Implementasi penuh 4 tab utama: `Absen`, `Publik`, `Riwayat & Lembur`, dan `Profil`.
-- **Fase 7 (Frontend + CI):** Implementasi Tab `Admin` (khusus `ADMIN` & `OWNER`), export CSV/XLSX/WA, tombol ambil GPS kantor, serta `.github/workflows/keep-alive.yml` untuk anti-pause Supabase.
+- **Tampilan tidak dipercaya.** Semua aturan (GPS, jeda, shift, hak akses, hitungan lembur) dicek **di server**.
+- **Tabel tidak bisa dibaca langsung** dari aplikasi. Yang bisa dipanggil hanya fungsi `rpc_*`.
+- **Sesi 12 jam**: token acak disimpan sebagai hash di database. Keluar otomatis setelah 30 menit tidak aktif.
+- **Maksimal 2 HP per akun.** Satu HP fisik boleh dipakai bergantian beberapa akun.
+- **PIN harus unik** antar akun. Anti tebak: 5 kali salah dalam 15 menit mengunci IP atau HP tersebut.
+
+---
+
+## 🔑 Level akses
+
+| Fitur | USER | ADMIN | OWNER |
+|---|:-:|:-:|:-:|
+| Absen, Publik, Riwayat, Profil | ✅ | ✅ | ✅ |
+| Koreksi absensi, Laporan | | ✅ | ✅ |
+| Kelola user (role USER) dan shift | | ✅ | ✅ |
+| Kelola Admin dan Owner | | | ✅ |
+| Lembur dan bayar, Pengaturan, Audit, Backup | | | ✅ |
+| Hapus permanen beserta riwayat | | | ✅ |
+
+PIN: **User 4 digit**, **Admin dan Owner 6 digit**.
+
+---
+
+## ⏱️ Aturan absensi dan lembur
+
+| Aturan | Nilai bawaan |
+|---|---|
+| Akurasi GPS maksimal | 100 m |
+| Radius kantor | 50 m |
+| Jeda Check-Out setelah Check-In | 5 menit |
+| Jeda Check-In setelah Check-Out | 2 jam |
+| Minimal lembur | 30 menit |
+| Maksimal lembur per sesi | 4 jam |
+| Lupa Check-Out | 5 jam setelah jam pulang jadwal |
+| Cut-off periode | Tanggal 1 |
+
+- **Menit kerja** = jam pulang dikurangi jam masuk.
+- **Telat** = jam masuk dikurangi jam mulai shift (khusus shift jam tetap). Telat otomatis mengurangi lembur karena menit kerja berkurang.
+- **Lembur** = menit kerja dikurangi target shift, jika sudah mencapai minimal lembur, dengan batas maksimal per sesi.
+- **Lupa Check-Out**: sesi ditutup otomatis saat Check-In berikutnya dengan kerja dan lembur 0. Admin yang membetulkannya lewat Koreksi.
+- **Pembayaran lembur** hanya untuk periode yang sudah selesai. Setelah dibayar, absensi periode itu **terkunci**.
+
+Angka di atas bisa diubah Owner di **Admin → Pengaturan**.
+
+---
+
+## 📁 Struktur file
+
+```
+.
+├── index.html              kerangka halaman
+├── style.css               seluruh tampilan (tema terang dan gelap)
+├── config.js               alamat dan kunci publishable Supabase, batas idle
+├── api.js                  pemanggil fungsi server, device token, sesi
+├── ui.js                   komponen: toast, bottom sheet, keypad, format waktu
+├── pin.js                  layar kunci PIN
+├── app.js                  navigasi tab, sesi, idle, tema, install, update
+├── tab-absen.js            Check-In / Check-Out dan GPS
+├── tab-publik.js           papan kehadiran
+├── tab-riwayat.js          riwayat dan lembur pribadi
+├── tab-profil.js           ganti PIN, HP, tema
+├── tab-admin.js            panel Admin dan Owner
+├── logo.js, logo.png       logo di dalam aplikasi
+├── icon-192.png, icon-512.png   ikon aplikasi
+├── manifest.json           pengaturan PWA
+├── sw.js                   service worker
+└── .github/workflows/
+    └── keep-alive.yml      ping Supabase tiap 3 hari
+```
+
+Tidak ada `npm`, tidak ada proses build. File di repo adalah file yang dilayani apa adanya.
+
+---
+
+## 🚀 Pasang dari nol
+
+1. **Supabase** (gratis): buat project, jalankan skema dan fungsi database, lalu isi data awal (lokasi kantor, shift, akun Owner).
+2. **Isi `config.js`** dengan `SUPABASE_URL` dan kunci **publishable**. ⚠️ Jangan pernah menaruh kunci `service_role` atau secret di sini.
+3. **GitHub**: upload semua file ke satu repo.
+4. **Cloudflare Pages**: Workers & Pages → Create → Pages → hubungkan repo → tanpa build command, output directory dikosongkan atau `/`.
+5. **Keep-alive**: pastikan `.github/workflows/keep-alive.yml` ada, lalu di tab Actions jalankan **Run workflow** sekali.
+6. Buka alamat `*.pages.dev` di Chrome HP → ⋮ → **Instal aplikasi**.
+
+---
+
+## 🔄 Update aplikasi
+
+1. GitHub → **Add file → Upload files**, pilih file yang berubah (nama harus persis sama, otomatis menimpa).
+2. **Commit changes**. Cloudflare deploy otomatis (1 sampai 2 menit).
+3. Buka aplikasi dua kali supaya versi baru aktif. Kalau muncul pesan "Versi baru tersedia", ketuk saja.
+4. Kalau mengubah file yang di-cache, naikkan nomor versi `CACHE` di `sw.js` (misalnya `progo-v9` ke `progo-v10`).
+
+Perubahan aturan di database (SQL) cukup dijalankan di Supabase, tanpa upload apa pun.
+
+---
+
+## 🧰 Perawatan rutin
+
+| Kapan | Apa |
+|---|---|
+| Tiap akhir periode | Owner unduh **backup JSON** di Admin → Audit & Backup |
+| Sesekali | Cek GitHub → Actions: *Keep Supabase Alive* harus hijau |
+| Saat lembur dibayar | Admin → Lembur → **Bayar** (hanya periode yang sudah selesai) |
+| Saat ada karyawan keluar | Admin → User → **Nonaktifkan** (riwayat aman), atau hapus permanen |
+
+Supabase Free **tidak punya backup otomatis** dan project bisa dijeda setelah 1 minggu tanpa aktivitas. Karena itu dua kebiasaan pertama di atas penting.
+
+---
+
+## 🩺 Kalau ada masalah
+
+| Gejala | Kemungkinan penyebab | Cek |
+|---|---|---|
+| Tab kosong, atau muncul "File belum termuat" | File belum ter-upload atau cache lama | Cek commit di GitHub, buka aplikasi dua kali |
+| "Tidak bisa terhubung" | Jaringan, atau Supabase tertidur | Cek internet, lalu status project di dashboard Supabase |
+| Tiba-tiba kembali ke layar PIN | Idle 30 menit, sesi 12 jam habis, atau akun diubah Admin | Login ulang |
+| "HP penuh" | Akun sudah di 2 HP | Admin → User → cabut salah satu HP |
+| "PIN dipakai lebih dari satu akun" | Dua akun punya PIN sama | Admin ganti salah satu PIN |
+| "GPS lemah" atau "di luar radius" | Sinyal buruk atau jauh dari kantor | Pindah ke area terbuka, cek lokasi di Pengaturan |
+| Lembur atau telat terasa salah | Aturan, shift, atau cut-off | Cek Pengaturan, Shift, lalu Audit Log |
+| Ikon atau logo tidak berubah | Cache browser | Hapus data situs, pasang ulang aplikasi |
+
+---
+
+<div align="center">
+
+Made with ☕ by **RyaaGoods**
+
+</div>
