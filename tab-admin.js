@@ -97,6 +97,19 @@ const TabAdmin = (() => {
     });
   }
 
+  // konfirmasi berbahaya: harus mengetik kata tertentu dulu
+  function konfirmasiKetik(judul, pesan, kata, ya) {
+    return new Promise(res => {
+      let hasil = false;
+      const i = h('input', { class: 'input', type: 'text', placeholder: `Ketik: ${kata}`, autocomplete: 'off' });
+      const btn = h('button', { class: 'btn lebar bahaya', type: 'button', text: ya, disabled: true, onclick: () => { hasil = true; tutup(); } });
+      i.addEventListener('input', () => { btn.disabled = i.value.trim().toLowerCase() !== kata.toLowerCase(); });
+      const tutup = Sheet.buka(judul, h('div', { class: 'ringkas' }, h('p', { text: pesan }), i, btn,
+        h('button', { class: 'btn lebar sekunder', type: 'button', text: 'Batal', onclick: () => tutup() })),
+        { onTutup: () => res(hasil) });
+    });
+  }
+
   // replaceChildren() mengubah null menjadi teks "null", jadi buang dulu anak yang kosong
   const ganti = (el, ...k) => el.replaceChildren(...k.filter(x => x != null && x !== false));
   const aktifIni = nama => hidup && menu === nama && isi?.isConnected;
@@ -334,7 +347,7 @@ const TabAdmin = (() => {
 
     const hapus = h('button', { class: 'btn lebar garis-bahaya', type: 'button', text: 'Hapus user', onclick: async () => {
       const teks = u.ada_riwayat
-        ? `${u.name} sudah punya riwayat absensi/lembur, jadi akunnya akan DINONAKTIFKAN (data riwayat tetap tersimpan).`
+        ? `${u.name} sudah punya riwayat absensi/lembur, jadi akunnya akan DINONAKTIFKAN (data riwayat tetap tersimpan). Untuk menghapus beserta riwayat, pakai tombol "Hapus permanen" (khusus Owner).`
         : `${u.name} belum punya riwayat apa pun, akunnya akan DIHAPUS PERMANEN.`;
       if (!(await konfirmasi('Hapus user', teks, 'Ya, lanjutkan', true))) return;
       try {
@@ -346,6 +359,18 @@ const TabAdmin = (() => {
       } catch (e) { Toast.tampil('Gagal menghapus user', 'bad'); }
     } });
 
+    const hapusPermanen = h('button', { class: 'btn lebar bahaya', type: 'button', text: 'Hapus permanen beserta riwayat', onclick: async () => {
+      const teks = `${u.name} akan DIHAPUS PERMANEN bersama SELURUH riwayat absensi dan catatan lembur/pembayarannya. Ini tidak bisa dibatalkan, dan laporan periode lama akan berubah. Disarankan unduh backup dulu di menu Audit & Backup.`;
+      if (!(await konfirmasiKetik('Hapus permanen', teks, u.name, 'Hapus permanen'))) return;
+      try {
+        const r = await panggil('rpc_admin_hapus_user', { p_id: u.id, p_permanen: true });
+        if (!r.ok) return Toast.tampil(pesanGalat(r), 'bad');
+        tutup();
+        Toast.tampil(`Dihapus permanen · ${r.riwayat_dihapus} riwayat absen ikut terhapus`, 'ok');
+        muatUser();
+      } catch (e) { Toast.tampil('Gagal menghapus user', 'bad'); }
+    } });
+
     const tutup = Sheet.buka(baru ? 'Tambah user' : 'Edit user', h('div', { class: 'form' },
       baris('Nama', nama), baris('Divisi', divisi), baris('Shift default', shiftSel),
       baris('Level akses', roleSel, dirisendiri ? 'Level akunmu sendiri tidak bisa diubah.' : null),
@@ -353,7 +378,8 @@ const TabAdmin = (() => {
       aktif.el,
       pesan, simpan,
       baru ? null : h('div', {}, h('h3', { text: 'Perangkat terdaftar (maks 2)', style: 'margin:8px 0 0' }), wadahHp),
-      baru || dirisendiri ? null : hapus));
+      baru || dirisendiri ? null : hapus,
+      !baru && !dirisendiri && u.ada_riwayat && owner() ? hapusPermanen : null));
   }
 
   // =====================================================
