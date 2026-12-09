@@ -55,7 +55,9 @@ const TabPublik = (() => {
     const urut = [...data.daftar].sort((a, b) =>
       (STATUS[a.status]?.urut ?? 9) - (STATUS[b.status]?.urut ?? 9) || a.name.localeCompare(b.name, 'id'));
     const tampilan = urut.filter(x =>
-      filter === 'semua' ? true : filter === 'hadir' ? x.status !== 'BELUM_ABSEN' : x.status === 'BELUM_ABSEN');
+      filter === 'semua' ? true : filter === 'hadir' ? x.status === 'AKTIF' : x.status === 'SELESAI');
+    const nKerja = data.daftar.filter(x => x.status === 'AKTIF').length;
+    const nPulang = data.daftar.filter(x => x.status === 'SELESAI').length;
 
     const stat = (label, nilai, kelas) => h('div', { class: 'stat' },
       h('div', { class: 'label', text: label }), h('div', { class: `nilai ${kelas}`, text: String(nilai) }));
@@ -85,7 +87,7 @@ const TabPublik = (() => {
         h('div', { class: 'grid2' }, stat('Sudah hadir', data.hadir, 't-ok'), stat('Belum absen', data.belum, '')),
         h('div', { class: 'bar', style: 'margin-top:14px' }, h('i', { style: `width:${pct}%` })),
         h('p', { class: 'muted small', style: 'margin-top:8px', text: `${pct}% sudah hadir hari ini` })),
-      h('div', { class: 'seg' }, tab('semua', 'Semua', total), tab('hadir', 'Hadir', data.hadir), tab('belum', 'Belum', data.belum)),
+      h('div', { class: 'seg' }, tab('semua', 'Semua', data.daftar.length), tab('hadir', 'Hadir', nKerja), tab('pulang', 'Pulang', nPulang)),
       h('section', { class: 'card' },
         baris.length ? baris : h('div', { class: 'kosong' }, ikon('users'), h('p', { text: 'Tidak ada data untuk filter ini.' }))));
   }

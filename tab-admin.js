@@ -97,6 +97,8 @@ const TabAdmin = (() => {
     });
   }
 
+  // replaceChildren() mengubah null menjadi teks "null", jadi buang dulu anak yang kosong
+  const ganti = (el, ...k) => el.replaceChildren(...k.filter(x => x != null && x !== false));
   const aktifIni = nama => hidup && menu === nama && isi?.isConnected;
 
   // =====================================================
@@ -120,7 +122,7 @@ const TabAdmin = (() => {
 
   function tampilKoreksi() {
     if (!aktifIni('koreksi')) return;
-    if (K.galat) return isi.replaceChildren(kartuGalat('Gagal memuat data absensi.', muatKoreksi));
+    if (K.galat) return ganti(isi, kartuGalat('Gagal memuat data absensi.', muatKoreksi));
 
     const pilihPeriode = h('select', { class: 'input', 'aria-label': 'Periode', onchange: e => { K.periode = e.target.value; muatKoreksi(); } },
       (K.data?.daftar_periode || (K.periode ? [K.periode] : [])).map(p => h('option', { value: p, text: F.periode ? F.periode(p) : p })));
@@ -135,15 +137,15 @@ const TabAdmin = (() => {
     const daftar = h('div');
 
     const isiDaftar = () => {
-      if (K.memuat || !K.data) return daftar.replaceChildren(...skel(4));
+      if (K.memuat || !K.data) return ganti(daftar, ...skel(4));
       const q = K.cari.trim().toLowerCase();
       const rows = K.data.logs.filter(x => !q || x.name.toLowerCase().includes(q));
       if (!rows.length) {
-        return daftar.replaceChildren(K.filter === 'bermasalah' && !q
+        return ganti(daftar, K.filter === 'bermasalah' && !q
           ? kosong('check', 'Tidak ada sesi bermasalah di periode ini.')
           : kosong('calendar', 'Tidak ada data.'));
       }
-      daftar.replaceChildren(h('section', { class: 'card' }, rows.map(x => {
+      ganti(daftar, h('section', { class: 'card' }, rows.map(x => {
         const s = STATUS[x.status] || STATUS.SELESAI;
         return h('button', { class: 'baris item', type: 'button', onclick: () => editLog(x) },
           h('div', { class: 'avatar', style: `--h:${F.hue(x.name)}`, text: F.inisial(x.name) }),
@@ -159,7 +161,7 @@ const TabAdmin = (() => {
       })), K.data.logs.length >= 500 ? h('p', { class: 'muted small tengah', text: 'Menampilkan 500 data terbaru. Persempit dengan pencarian.' }) : null);
     };
     cari.addEventListener('input', () => { K.cari = cari.value; isiDaftar(); });
-    isi.replaceChildren(
+    ganti(isi, 
       h('p', { class: 'muted small', text: 'Ketuk sesi untuk mengoreksi. Telat, jam kerja, dan lembur dihitung ulang otomatis, semua perubahan tercatat di Audit Log.' }),
       pilihPeriode, filter, cari, daftar);
     isiDaftar();
@@ -227,8 +229,8 @@ const TabAdmin = (() => {
 
   function tampilUser() {
     if (!aktifIni('user')) return;
-    if (U.galat) return isi.replaceChildren(kartuGalat('Gagal memuat data user.', muatUser));
-    if (U.memuat || !D) return isi.replaceChildren(...skel(5));
+    if (U.galat) return ganti(isi, kartuGalat('Gagal memuat data user.', muatUser));
+    if (U.memuat || !D) return ganti(isi, ...skel(5));
 
     const cari = h('input', { class: 'input', type: 'search', placeholder: 'Cari nama…', autocomplete: 'off', 'aria-label': 'Cari user' });
     cari.value = U.cari;
@@ -238,8 +240,8 @@ const TabAdmin = (() => {
     const isiDaftar = () => {
       const q = U.cari.trim().toLowerCase();
       const rows = D.users.filter(u => !q || u.name.toLowerCase().includes(q));
-      if (!rows.length) return daftar.replaceChildren(kosong('users', 'User tidak ditemukan.'));
-      daftar.replaceChildren(h('section', { class: 'card' }, rows.map(u =>
+      if (!rows.length) return ganti(daftar, kosong('users', 'User tidak ditemukan.'));
+      ganti(daftar, h('section', { class: 'card' }, rows.map(u =>
         h('button', { class: 'baris item', type: 'button', style: u.is_active ? '' : 'opacity:.6', onclick: () => {
           if (!bolehKelola(u)) return Toast.tampil('Akun Admin/Owner hanya bisa dikelola Owner', 'warn');
           formUser(u);
@@ -256,7 +258,7 @@ const TabAdmin = (() => {
           h('div', { class: 'kanan' }, ikon(bolehKelola(u) ? 'chevron' : 'lock', 'muted'))))));
     };
     cari.addEventListener('input', () => { U.cari = cari.value; isiDaftar(); });
-    isi.replaceChildren(
+    ganti(isi, 
       h('div', { class: 'row-between' },
         h('span', { class: 'muted small', text: `${D.users.length} akun` }),
         h('button', { class: 'btn kecil', type: 'button', text: '+ Tambah user', onclick: () => formUser(null) })),
@@ -371,9 +373,9 @@ const TabAdmin = (() => {
 
   function tampilShift() {
     if (!aktifIni('shift')) return;
-    if (S.galat) return isi.replaceChildren(kartuGalat('Gagal memuat data shift.', muatShift));
-    if (S.memuat || !D) return isi.replaceChildren(...skel(4));
-    isi.replaceChildren(
+    if (S.galat) return ganti(isi, kartuGalat('Gagal memuat data shift.', muatShift));
+    if (S.memuat || !D) return ganti(isi, ...skel(4));
+    ganti(isi, 
       h('div', { class: 'row-between' },
         h('span', { class: 'muted small', text: `${D.shifts.length} shift` }),
         h('button', { class: 'btn kecil', type: 'button', text: '+ Tambah shift', onclick: () => formShift(null) })),
@@ -517,8 +519,8 @@ const TabAdmin = (() => {
 
   function tampilLaporan() {
     if (!aktifIni('laporan')) return;
-    if (L.galat) return isi.replaceChildren(kartuGalat('Gagal memuat laporan.', muatLaporan));
-    if (L.memuat || !L.data) return isi.replaceChildren(...skel(4));
+    if (L.galat) return ganti(isi, kartuGalat('Gagal memuat laporan.', muatLaporan));
+    if (L.memuat || !L.data) return ganti(isi, ...skel(4));
     const rek = L.data.rekap;
     const jml = k => rek.reduce((a, x) => a + (Number(x[k]) || 0), 0);
     const aktifRows = rek.filter(x => x.hadir > 0 || x.lupa > 0);
@@ -535,7 +537,7 @@ const TabAdmin = (() => {
     const btnRinci = h('button', { class: 'btn lebar sekunder', type: 'button', text: 'Unduh rincian sesi (CSV)' });
     btnRinci.onclick = () => unduhRincian(btnRinci);
 
-    isi.replaceChildren(
+    ganti(isi, 
       pilihPeriode(L.list, L.periode, p => { L.periode = p; muatLaporan(); }),
       h('div', { class: 'grid2' }, stat('Total hadir', jml('hadir') + 'x'), stat('Telat', jml('telat') + 'x'),
         stat('Jam kerja', F.menit(jml('menit_kerja'))), stat('Lembur', F.menit(jml('menit_lembur')))),
@@ -573,8 +575,8 @@ const TabAdmin = (() => {
 
   function tampilLembur() {
     if (!aktifIni('lembur')) return;
-    if (M.galat) return isi.replaceChildren(kartuGalat('Gagal memuat data lembur.', muatLembur));
-    if (M.memuat || !M.data) return isi.replaceChildren(...skel(4));
+    if (M.galat) return ganti(isi, kartuGalat('Gagal memuat data lembur.', muatLembur));
+    if (M.memuat || !M.data) return ganti(isi, ...skel(4));
     const d = M.data;
     const bisa = d.bisa_dibayar && d.tarif > 0;
     const total = d.rekap.reduce((a, x) => a + Number(x.nominal), 0);
@@ -591,7 +593,7 @@ const TabAdmin = (() => {
       } catch (e) { Toast.tampil('Gagal menyimpan. Cek internet.', 'bad'); }
     };
 
-    isi.replaceChildren(
+    ganti(isi, 
       pilihPeriode(M.list, M.periode, p => { M.periode = p; muatLembur(); }),
       h('div', { class: 'grid2' }, stat('Tarif per jam', rp(d.tarif)), stat('Total lembur', rp(total))),
       catatan ? h('p', { class: 'muted small', text: catatan }) : null,
@@ -632,8 +634,8 @@ const TabAdmin = (() => {
 
   function tampilConfig() {
     if (!aktifIni('config')) return;
-    if (C.galat) return isi.replaceChildren(kartuGalat('Gagal memuat pengaturan.', muatConfig));
-    if (C.memuat || !C.data) return isi.replaceChildren(...skel(4));
+    if (C.galat) return ganti(isi, kartuGalat('Gagal memuat pengaturan.', muatConfig));
+    if (C.memuat || !C.data) return ganti(isi, ...skel(4));
     const cfg = C.data.config || {};
     const inputs = {};
     const pesan = h('p', { class: 'pesan salah', 'aria-live': 'polite' });
@@ -662,7 +664,7 @@ const TabAdmin = (() => {
       tampilConfig();
     };
     const lokasi = C.data.locations || [];
-    isi.replaceChildren(
+    ganti(isi, 
       h('h3', { text: 'Aturan absensi', style: 'margin:0' }), form, pesan, simpan,
       h('h3', { text: 'Lokasi kantor', style: 'margin:12px 0 0' }),
       lokasi.length
@@ -772,9 +774,9 @@ const TabAdmin = (() => {
     btn.onclick = () => backup(btn);
     const kepala = [h('p', { class: 'muted small', text: 'Backup berisi semua data kecuali PIN dan token perangkat. Simpan di tempat aman.' }), btn,
       h('h3', { text: 'Audit log', style: 'margin:12px 0 0' })];
-    if (A.galat) return isi.replaceChildren(...kepala, kartuGalat('Gagal memuat audit log.', () => muatAudit(false)));
-    if (!A.logs.length && A.memuat) return isi.replaceChildren(...kepala, ...skel(4));
-    isi.replaceChildren(...kepala,
+    if (A.galat) return ganti(isi, ...kepala, kartuGalat('Gagal memuat audit log.', () => muatAudit(false)));
+    if (!A.logs.length && A.memuat) return ganti(isi, ...kepala, ...skel(4));
+    ganti(isi, ...kepala,
       A.logs.length
         ? h('section', { class: 'card' }, A.logs.map(x => h('button', { class: 'baris item', type: 'button', onclick: () => detailAudit(x) },
             h('div', { class: 'isi' },
@@ -795,7 +797,7 @@ const TabAdmin = (() => {
       onclick: () => { menu = m.id; tampilMenu(); }
     }, m.owner ? ikon('lock') : null, m.label)));
     bar.querySelector('.aktif')?.scrollIntoView({ inline: 'center', block: 'nearest' });
-    isi.replaceChildren(...skel(1));
+    ganti(isi, ...skel(1));
     if (menu === 'koreksi') muatKoreksi();
     else if (menu === 'user') muatUser();
     else if (menu === 'shift') muatShift();
