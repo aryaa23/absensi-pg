@@ -17,7 +17,7 @@
     { id: 'Publik', label: 'Publik', ikon: 'users', modul: () => (typeof TabPublik !== 'undefined' ? TabPublik : hilang('tab-publik.js')) },
     { id: 'Riwayat & Lembur', label: 'Riwayat', ikon: 'calendar', modul: () => (typeof TabRiwayat !== 'undefined' ? TabRiwayat : hilang('tab-riwayat.js')) },
     { id: 'Profil', label: 'Profil', ikon: 'user', modul: () => (typeof TabProfil !== 'undefined' ? TabProfil : hilang('tab-profil.js')) },
-    { id: 'Admin', label: 'Admin', ikon: 'shield', modul: () => (typeof TabAdmin !== 'undefined' ? TabAdmin : segera('Panel Admin', 'Dikerjakan di Fase 7: koreksi absensi, kelola user & shift, laporan.', 'shield')) }
+    { id: 'Admin', label: 'Admin', ikon: 'shield', modul: () => (typeof TabAdmin !== 'undefined' ? TabAdmin : hilang('tab-admin.js')) }
   ];
 
   // ---------- tema ----------

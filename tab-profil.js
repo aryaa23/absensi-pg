@@ -62,7 +62,8 @@ const TabProfil = (() => {
         SALAH: r.sisa != null ? `PIN lama salah, sisa ${r.sisa} percobaan` : 'PIN lama salah',
         TERKUNCI: 'Akun terkunci 15 menit karena 5x salah PIN',
         PIN_TIDAK_SAMA: 'PIN baru dan ulangannya tidak sama',
-        FORMAT_PIN: `PIN baru harus ${r.digit || n} angka`
+        FORMAT_PIN: `PIN baru harus ${r.digit || n} angka`,
+        PIN_SUDAH_DIPAKAI: 'PIN itu tidak bisa dipakai, pilih PIN lain'
       }[r.code] || 'Gagal mengganti PIN');
     };
 

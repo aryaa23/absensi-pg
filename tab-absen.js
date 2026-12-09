@@ -233,48 +233,75 @@ const TabAbsen = (() => {
 
   function petakanGalat(r) {
     switch (r.code) {
-      case 'SALAH': return { ok: false, pesan: r.sisa != null ? `PIN salah, sisa ${r.sisa} percobaan` : 'PIN salah' };
-      case 'TERKUNCI': return { ok: false, tutup: true, pesan: 'Akun terkunci 15 menit karena 5x salah PIN' };
-      case 'SUDAH_CHECK_IN': muat(); return { ok: false, tutup: true, pesan: 'Kamu sudah Check-In' };
-      case 'BELUM_CHECK_IN': muat(); return { ok: false, tutup: true, pesan: 'Kamu belum Check-In' };
-      case 'COOLDOWN': muat(); return { ok: false, tutup: true, pesan: 'Belum bisa, jeda keamanan masih berjalan' };
-      case 'LUPA_CHECKOUT': muat(); return { ok: false, tutup: true, pesan: 'Sesi ini melewati batas wajar. Lakukan Check-In untuk memulai sesi baru.' };
-      case 'GPS_LEMAH': return { ok: false, tutup: true, pesan: `Sinyal GPS lemah (±${Math.round(r.akurasi || 0)} m). Pindah ke area terbuka.` };
-      case 'DI_LUAR_RADIUS': return { ok: false, tutup: true, pesan: `Kamu di luar radius kantor (${Math.round(r.jarak || 0)} m).` };
-      case 'GPS_KOSONG': return { ok: false, tutup: true, pesan: 'Lokasi tidak terbaca. Aktifkan GPS lalu coba lagi.' };
-      case 'LOKASI_BELUM_DIATUR': return { ok: false, tutup: true, pesan: 'Lokasi kantor belum diatur. Hubungi Owner.' };
-      case 'SHIFT_TIDAK_VALID': muat(); return { ok: false, tutup: true, pesan: 'Shift tidak valid. Pilih shift lain.' };
-      default: return { ok: false, tutup: true, pesan: 'Gagal: ' + (r.code || 'tidak diketahui') };
+      case 'SUDAH_CHECK_IN': muat(); return 'Kamu sudah Check-In';
+      case 'BELUM_CHECK_IN': muat(); return 'Kamu belum Check-In';
+      case 'COOLDOWN': muat(); return 'Belum bisa, jeda keamanan masih berjalan';
+      case 'LUPA_CHECKOUT': muat(); return 'Sesi ini melewati batas wajar. Lakukan Check-In untuk memulai sesi baru.';
+      case 'GPS_LEMAH': return `Sinyal GPS lemah (±${Math.round(r.akurasi || 0)} m). Pindah ke area terbuka.`;
+      case 'DI_LUAR_RADIUS': return `Kamu di luar radius kantor (${Math.round(r.jarak || 0)} m).`;
+      case 'GPS_KOSONG': return 'Lokasi tidak terbaca. Aktifkan GPS lalu coba lagi.';
+      case 'LOKASI_BELUM_DIATUR': return 'Lokasi kantor belum diatur. Hubungi Owner.';
+      case 'SHIFT_TIDAK_VALID': muat(); return 'Shift tidak valid. Pilih shift lain.';
+      default: return 'Gagal: ' + (r.code || 'tidak diketahui');
     }
   }
 
-  async function kirimAbsen(mode, pin) {
+  // Kirim absen. Gagal jaringan -> {ulang:true} agar sheet tetap terbuka dan bisa dicoba lagi.
+  async function kirimAbsen(mode) {
     const p = await ambilPosisi();
-    if (!p.ok) return { ok: false, tutup: true, pesan: p.pesan }; // PIN belum terkirim, tidak memakai percobaan
-    const args = { p_pin: pin, p_lat: p.lat, p_lng: p.lng, p_accuracy: p.acc, p_keterangan: ket.trim() || null };
+    if (!p.ok) return { ok: false, pesan: p.pesan };
+    const args = { p_lat: p.lat, p_lng: p.lng, p_accuracy: p.acc, p_keterangan: ket.trim() || null };
     if (mode === 'in') args.p_shift = shiftId;
     let r;
     try {
       r = await panggil(mode === 'in' ? 'rpc_check_in' : 'rpc_check_out', args);
     } catch (e) {
-      if (/SESI/.test(e.message)) return { ok: false, tutup: true, pesan: 'Sesi berakhir, masuk lagi dengan PIN' };
-      return { ok: false, pesan: 'Tidak bisa terhubung. Cek internet, lalu masukkan PIN lagi.' };
+      if (/SESI/.test(e.message)) return { ok: false, pesan: 'Sesi berakhir, masuk lagi dengan PIN' };
+      return { ok: false, ulang: true, pesan: 'Tidak bisa terhubung. Cek internet lalu coba lagi.' };
     }
-    return r.ok ? { ok: true, data: r } : petakanGalat(r);
+    return r.ok ? { ok: true, data: r } : { ok: false, pesan: petakanGalat(r) };
   }
 
   function tekanAksi() {
     const a = aksiSekarang(Clock.now());
     if (!a.aktif) return;
     const g = nilaiGps();
-    const s = a.mode === 'in' ? cariShift(shiftId) : cariShift(st.sesi.shift_id);
+    const mode = a.mode;
     const sesiLama = st.sesi;
-    bukaPin({
-      judul: a.mode === 'in' ? 'Konfirmasi Check-In' : 'Konfirmasi Check-Out',
-      sub: `${s?.name || ''} · ${g.jarak} m dari kantor`,
-      digit: penggunaIni().role === 'USER' ? 4 : 6,
-      kirim: pin => kirimAbsen(a.mode, pin)
-    }).then(r => { if (r) selesaiAbsen(a.mode, r, sesiLama); });
+    const s = mode === 'in' ? cariShift(shiftId) : cariShift(sesiLama.shift_id);
+    const label = mode === 'in' ? 'Check-In' : 'Check-Out';
+    const baris = (x, y) => h('div', { class: 'bagi' }, h('span', { class: 'muted', text: x }), h('b', { text: y }));
+    const pesan = h('p', { class: 'pesan salah', 'aria-live': 'polite' });
+    const ya = h('button', { class: 'btn lebar', type: 'button', text: `Ya, ${label}` });
+    const batal = h('button', { class: 'btn lebar sekunder', type: 'button', text: 'Batal' });
+    const kt = ket.trim();
+    const rows = [
+      baris('Shift', s?.name || '-'),
+      baris('Waktu', F.jam(Clock.now()) + ' WIB'),
+      baris('Lokasi', g.jarak != null ? `${g.jarak} m dari ${g.nama || 'kantor'}` : '-')
+    ];
+    if (mode === 'out' && sesiLama?.check_in_at) rows.push(baris('Durasi kerja', F.menit(Math.max(0, Math.floor((Clock.now() - Date.parse(sesiLama.check_in_at)) / 60000)))));
+    rows.push(baris('Keterangan', kt || '-'));
+
+    const tutup = Sheet.buka(`Konfirmasi ${label}`, h('div', { class: 'ringkas' },
+      h('p', { class: 'tengah', text: `Apakah yakin ingin ${label} sekarang?` }),
+      h('div', {}, rows), pesan, ya, batal));
+    batal.onclick = () => tutup();
+    ya.onclick = async () => {
+      ya.disabled = batal.disabled = true;
+      ya.textContent = 'Memproses…';
+      pesan.textContent = '';
+      const r = await kirimAbsen(mode);
+      if (r.ok) { tutup(); selesaiAbsen(mode, r.data, sesiLama); return; }
+      if (r.ulang) {
+        pesan.textContent = r.pesan;
+        ya.disabled = batal.disabled = false;
+        ya.textContent = `Ya, ${label}`;
+        return;
+      }
+      tutup();
+      Toast.tampil(r.pesan, 'bad');
+    };
   }
 
   function selesaiAbsen(mode, r, sesiLama) {

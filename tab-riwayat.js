@@ -94,7 +94,7 @@ const TabRiwayat = (() => {
                 h('div', { class: 'isi' },
                   h('b', { text: x.shift }),
                   h('span', { class: 'muted small', text: `${F.jam(x.check_in_at)} → ${x.check_out_at ? F.jam(x.check_out_at) : '…'}` }),
-                  h('span', { class: 'chips', style: 'margin-top:4px' },
+                  h('div', { class: 'chips', style: 'margin-top:4px' },
                     x.status !== 'SELESAI' ? h('span', { class: `chip ${s.kelas}`, text: s.teks }) : null,
                     x.menit_telat > 0 ? h('span', { class: 'chip warn', text: `Telat ${F.menit(x.menit_telat)}` }) : null,
                     x.menit_lembur > 0 ? h('span', { class: 'chip ok', text: `+${F.menit(x.menit_lembur)}` }) : null)),

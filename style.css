@@ -122,7 +122,7 @@ button.chip{cursor:pointer}
 .baris{display:flex;align-items:center;gap:12px;padding:12px 0}
 .baris+.baris{border-top:1px solid var(--line)}
 .baris .isi{flex:1;min-width:0}
-.baris .isi b,.baris .isi span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.baris .isi>b,.baris .isi>span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .baris .kanan{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}
 .avatar{--h:200;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;flex:none;font-weight:700;font-size:15px;color:hsl(var(--h) 65% 36%);background:hsl(var(--h) 70% 50%/.16)}
 [data-theme=dark] .avatar{color:hsl(var(--h) 80% 74%)}
@@ -176,3 +176,20 @@ button.baris.item .kanan{flex-direction:row;align-items:center;gap:6px}
 select.input{width:100%}
 .avatar .ikon svg{width:22px;height:22px}
 .seg button:active,.opsi:active,.pilih-shift:active{transform:scale(.98)}
+
+/* tab admin */
+.submenu{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:2px 16px 6px;scrollbar-width:none}
+.submenu::-webkit-scrollbar{display:none}
+.submenu button{flex:none;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:600;color:var(--muted)}
+.submenu button.aktif{background:var(--accent);border-color:var(--accent);color:#04201d}
+.submenu .ikon svg{width:14px;height:14px}
+.form{display:flex;flex-direction:column;gap:12px}
+.form-baris{display:flex;flex-direction:column;gap:6px}
+textarea.input{resize:none}
+.sakelar{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-radius:14px;background:var(--card2);font-weight:600}
+.sakelar input{width:22px;height:22px;accent-color:var(--accent)}
+.btn.sekunder{background:var(--card2);color:var(--text)}
+.btn.bahaya{background:var(--bad);color:#fff}
+.btn.garis-bahaya{background:transparent;color:var(--bad);border:1px solid var(--bad)}
+.btn.kecil{padding:8px 12px;font-size:13px;border-radius:12px}
+input[type=search].input{-webkit-appearance:none;appearance:none}
