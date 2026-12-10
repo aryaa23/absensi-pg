@@ -1,4 +1,4 @@
-// Tab Absen: jam server, GPS real-time, pilih shift, keterangan, Check-In / Check-Out dengan konfirmasi PIN
+// Tab Absen: jam server, GPS real-time, pilih shift, keterangan, Check-In / Check-Out dengan sheet konfirmasi
 const TabAbsen = (() => {
   let root, st = null, pos = null, gpsState = 'cari', watchId = null, timer = null;
   let hidup = false, sedangMuat = false, gagalAwal = false, shiftId = null, ket = '', cdKey = '', cdAt = 0;
@@ -105,14 +105,14 @@ const TabAbsen = (() => {
         return { mode: 'in', aktif: false, label: 'Check-In', sub: sisa > 0 ? `Dibuka lagi dalam ${F.hitung(sisa)}` : 'Memeriksa…', cd: st.check_in_dibuka };
       }
       if (g.kode !== 'ok') return { mode: 'in', aktif: false, label: 'Check-In', sub: alasanGps(g) };
-      return { mode: 'in', aktif: true, label: 'Check-In', sub: 'Konfirmasi dengan PIN' };
+      return { mode: 'in', aktif: true, label: 'Check-In', sub: 'Ketuk untuk konfirmasi' };
     }
     if (!st.bisa_check_out) {
       const sisa = Date.parse(st.check_out_dibuka) - now;
       return { mode: 'out', aktif: false, label: 'Check-Out', sub: sisa > 0 ? `Tunggu ${F.hitung(sisa)}` : 'Memeriksa…', cd: st.check_out_dibuka };
     }
     if (g.kode !== 'ok') return { mode: 'out', aktif: false, label: 'Check-Out', sub: alasanGps(g) };
-    return { mode: 'out', aktif: true, label: 'Check-Out', sub: 'Konfirmasi dengan PIN' };
+    return { mode: 'out', aktif: true, label: 'Check-Out', sub: 'Ketuk untuk konfirmasi' };
   }
 
   // ---------- render ----------
@@ -256,7 +256,7 @@ const TabAbsen = (() => {
     try {
       r = await panggil(mode === 'in' ? 'rpc_check_in' : 'rpc_check_out', args);
     } catch (e) {
-      if (/SESI/.test(e.message)) return { ok: false, pesan: 'Sesi berakhir, masuk lagi dengan PIN' };
+      if (/SESI/.test(e.message)) return { ok: false, pesan: 'Sesi berakhir, silakan masuk lagi' };
       return { ok: false, ulang: true, pesan: 'Tidak bisa terhubung. Cek internet lalu coba lagi.' };
     }
     return r.ok ? { ok: true, data: r } : { ok: false, pesan: petakanGalat(r) };
@@ -280,7 +280,13 @@ const TabAbsen = (() => {
       baris('Waktu', F.jam(Clock.now()) + ' WIB'),
       baris('Lokasi', g.jarak != null ? `${g.jarak} m dari ${g.nama || 'kantor'}` : '-')
     ];
-    if (mode === 'out' && sesiLama?.check_in_at) rows.push(baris('Durasi kerja', F.menit(Math.max(0, Math.floor((Clock.now() - Date.parse(sesiLama.check_in_at)) / 60000)))));
+    if (mode === 'out' && sesiLama?.check_in_at) {
+      const kerja = Math.max(0, Math.floor((Clock.now() - Date.parse(sesiLama.check_in_at)) / 60000));
+      const lebih = kerja - targetMenit(s);
+      const minL = st?.config?.min_lembur_menit ?? 30, maksL = (st?.config?.max_lembur_jam ?? 4) * 60;
+      rows.push(baris('Durasi kerja (sementara)', F.menit(kerja)));
+      if (lebih >= minL) rows.push(baris('Estimasi lembur', F.menit(Math.min(lebih, maksL))));
+    }
     rows.push(baris('Keterangan', kt || '-'));
 
     const tutup = Sheet.buka(`Konfirmasi ${label}`, h('div', { class: 'ringkas' },

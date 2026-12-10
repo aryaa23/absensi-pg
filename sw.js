@@ -1,5 +1,5 @@
 // Naikkan versi setiap kali ada file yang diubah
-const CACHE = 'progo-v9';
+const CACHE = 'progo-v10';
 const ASET = ['./', 'index.html', 'style.css', 'config.js', 'logo.js', 'logo.png', 'api.js', 'ui.js',
   'tab-absen.js', 'tab-publik.js', 'tab-riwayat.js', 'tab-profil.js', 'tab-admin.js', 'pin.js', 'app.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 

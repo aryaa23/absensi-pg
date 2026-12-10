@@ -117,15 +117,20 @@ const TabAdmin = (() => {
   // =====================================================
   // KOREKSI ABSENSI
   // =====================================================
-  const K = { periode: null, filter: 'bermasalah', cari: '', data: null, memuat: false, galat: false };
+  const K = { periode: null, filter: 'bermasalah', cari: '', data: null, belum: null, memuat: false, galat: false };
 
   async function muatKoreksi() {
     K.memuat = true; K.galat = false;
     tampilKoreksi();
     try {
       await dataAdmin();
-      K.data = await panggil('rpc_admin_logs', { p_periode: K.periode, p_bermasalah: K.filter === 'bermasalah' });
-      K.periode = K.data.periode;
+      const [lg, bl] = await Promise.all([
+        panggil('rpc_admin_logs', { p_periode: K.periode, p_bermasalah: K.filter === 'bermasalah' }),
+        panggil('rpc_admin_belum_pulang')
+      ]);
+      K.data = lg;
+      K.periode = lg.periode;
+      K.belum = bl.logs;
     } catch (e) {
       K.galat = true;
     }
@@ -147,6 +152,19 @@ const TabAdmin = (() => {
       })));
     const cari = h('input', { class: 'input', type: 'search', placeholder: 'Cari nama…', autocomplete: 'off', 'aria-label': 'Cari nama' });
     cari.value = K.cari;
+    const nb = K.belum ? K.belum.length : 0;
+    const belumEl = K.belum ? h('section', { class: 'card' },
+      h('div', { class: 'row-between', style: 'padding:14px 16px 4px' },
+        h('b', { text: 'Belum Check-Out' }), h('span', { class: `chip ${nb ? 'bad' : 'ok'}`, text: String(nb) })),
+      nb ? K.belum.map(x => h('div', { class: 'baris' },
+          h('div', { class: 'avatar', style: `--h:${F.hue(x.name)}`, text: F.inisial(x.name) }),
+          h('div', { class: 'isi' },
+            h('b', { text: x.name }),
+            h('span', { class: 'muted small', text: `${F.tgl(x.check_in_at)} · ${F.jam(x.check_in_at)} · ${x.shift}` }),
+            h('div', { class: 'chips', style: 'margin-top:4px' },
+              h('span', { class: `chip ${x.status === 'AKTIF' ? 'ok' : 'bad'}`, text: x.status === 'AKTIF' ? 'Belum pulang' : 'Lupa out' }))),
+          h('button', { class: 'btn kecil', type: 'button', text: 'Custom Pulang', onclick: () => customPulang(x) })))
+        : h('p', { class: 'muted small', style: 'padding:0 16px 14px;margin:0', text: 'Semua karyawan sudah Check-Out.' })) : null;
     const daftar = h('div');
 
     const isiDaftar = () => {
@@ -174,7 +192,7 @@ const TabAdmin = (() => {
       })), K.data.logs.length >= 500 ? h('p', { class: 'muted small tengah', text: 'Menampilkan 500 data terbaru. Persempit dengan pencarian.' }) : null);
     };
     cari.addEventListener('input', () => { K.cari = cari.value; isiDaftar(); });
-    ganti(isi, 
+    ganti(isi, belumEl, 
       h('p', { class: 'muted small', text: 'Ketuk sesi untuk mengoreksi. Telat, jam kerja, dan lembur dihitung ulang otomatis, semua perubahan tercatat di Audit Log.' }),
       pilihPeriode, filter, cari, daftar);
     isiDaftar();
@@ -223,6 +241,49 @@ const TabAdmin = (() => {
       baris('Status sesi', statusSel), baris('Shift', shiftSel),
       baris('Jam masuk', masuk), barisPulang,
       baris('Alasan', alasan), pesan, simpan));
+  }
+
+  function customPulang(x) {
+    const target = (D.shifts.find(s => s.id === x.shift_id)?.target_menit) || 540;
+    const akhir = Math.min(Date.parse(x.check_in_at) + target * 60000, Clock.now());
+    const pulang = h('input', { class: 'input', type: 'datetime-local' });
+    pulang.value = keLokal(akhir);
+    const shiftSel = pilihan(D.shifts.map(s => [s.id, s.name + (s.is_active ? '' : ' (nonaktif)')]), x.shift_id);
+    const alasan = h('textarea', { class: 'input', rows: '3', maxlength: '200', placeholder: 'Alasan (wajib)' });
+    const PRESET = ['Lupa check-out saat pulang, sudah di rumah', 'Check-out terhalang radius GPS kantor', 'HP bermasalah saat pulang'];
+    const preset = h('div', { class: 'chips' }, PRESET.map(p => h('button', { class: 'chip mute', type: 'button', text: p, onclick: () => { alasan.value = p; } })));
+    const info = h('p', { class: 'muted small' });
+    const hitung = () => {
+      if (!pulang.value) { info.textContent = ''; return; }
+      const mnt = Math.floor((Date.parse(dariLokal(pulang.value)) - Date.parse(x.check_in_at)) / 60000);
+      info.textContent = mnt > 0 ? `Durasi kerja ${F.menit(mnt)}. Telat, pulang cepat, dan lembur dihitung otomatis.` : 'Jam pulang harus setelah jam masuk.';
+    };
+    pulang.addEventListener('input', hitung);
+    hitung();
+    const pesan = h('p', { class: 'pesan salah', 'aria-live': 'polite' });
+    const simpan = h('button', { class: 'btn lebar', type: 'button', text: 'Selesaikan sesi' });
+    simpan.onclick = async () => {
+      pesan.textContent = '';
+      if (!pulang.value) return (pesan.textContent = 'Jam pulang wajib diisi');
+      const p = Date.parse(dariLokal(pulang.value));
+      if (p <= Date.parse(x.check_in_at)) return (pesan.textContent = 'Jam pulang harus setelah jam masuk');
+      if (p > Clock.now()) return (pesan.textContent = 'Jam pulang tidak boleh di masa depan');
+      if (alasan.value.trim().length < 3) return (pesan.textContent = 'Alasan wajib diisi');
+      const r = await kirim('rpc_admin_koreksi', {
+        p_log: x.id, p_masuk: x.check_in_at, p_pulang: dariLokal(pulang.value), p_shift: shiftSel.value,
+        p_status: 'SELESAI', p_alasan: alasan.value.trim()
+      }, simpan, 'Selesaikan sesi');
+      if (!r) return;
+      if (!r.ok) return (pesan.textContent = pesanGalat(r));
+      tutup();
+      Toast.tampil(`Sesi diselesaikan · kerja ${F.menit(r.menit_kerja)}` + (r.menit_lembur > 0 ? ` · lembur ${F.menit(r.menit_lembur)}` : ''), 'ok');
+      muatKoreksi();
+    };
+    const tutup = Sheet.buka('Custom Pulang', h('div', { class: 'form' },
+      h('div', { class: 'row-between' }, h('b', { text: x.name }), h('span', { class: 'muted small', text: `Masuk ${F.tgl(x.check_in_at)} ${F.jam(x.check_in_at)}` })),
+      baris('Tanggal dan jam pulang sebenarnya', pulang), info,
+      baris('Shift', shiftSel),
+      baris('Alasan', alasan), preset, pesan, simpan));
   }
 
   // =====================================================
