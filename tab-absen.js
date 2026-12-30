@@ -145,7 +145,7 @@ const TabAbsen = (() => {
       const lebih = Math.floor(mnt - target);
       let extra;
       if (st.lupa_checkout) extra = `Melewati batas wajar pulang (${F.jam(s.batas_lupa)})`;
-      else if (lebih > 0) extra = `Lebih ${F.menit(lebih)} dari target${lebih < min ? ` · lembur dihitung mulai ${min} menit` : ' · terhitung lembur'}`;
+      else if (lebih > 0) extra = `Lebih ${F.menit(lebih)} dari target${s.lembur_aktif === false ? ' · lembur nonaktif' : lebih < min ? ` · lembur dihitung mulai ${min} menit` : ' · terhitung lembur'}`;
       else extra = `Sisa ${F.menit(Math.ceil(target - mnt))} menuju target`;
       if (s.menit_telat > 0) extra = `Telat ${F.menit(s.menit_telat)} · ${extra}`;
       ref.extra.textContent = extra;
@@ -330,13 +330,14 @@ const TabAbsen = (() => {
     const lebih = r.total_kerja_menit - target;
     const baris = (a, b, kelas) => h('div', { class: 'bagi' }, h('span', { class: 'muted', text: a }), h('b', { class: kelas, text: b }));
     let catatan = null;
-    if (r.total_lembur_menit === 0 && lebih > 0 && lebih < min) catatan = `Kelebihan ${F.menit(lebih)} belum mencapai batas minimal lembur (${min} menit).`;
+    if (!r.lembur_nonaktif && r.total_lembur_menit === 0 && lebih > 0 && lebih < min) catatan = `Kelebihan ${F.menit(lebih)} belum mencapai batas minimal lembur (${min} menit).`;
     else if (r.total_lembur_menit >= maks && lebih > maks) catatan = `Lembur dibatasi maksimal ${maks / 60} jam per sesi.`;
     const tutup = Sheet.buka('Check-Out berhasil', h('div', { class: 'ringkas' },
       h('div', { class: 'besar-ikon' }, ikon('check')),
       h('p', { class: 'tengah muted', text: 'Terima kasih, hati-hati di jalan!' }),
       baris('Jam kerja', F.menit(r.total_kerja_menit)),
       r.total_lembur_menit > 0 ? baris('Lembur', '+' + F.menit(r.total_lembur_menit), 't-teal') : null,
+      r.lembur_nonaktif && lebih > 0 ? baris('Lembur nonaktif', `${F.menit(lebih)} tidak dihitung`, 't-warn') : null,
       r.menit_pulang_cepat > 0 ? baris('Pulang cepat', F.menit(r.menit_pulang_cepat), 't-warn') : null,
       catatan ? h('p', { class: 'muted small', text: catatan }) : null,
       h('button', { class: 'btn lebar', type: 'button', text: 'Selesai', onclick: () => tutup() })));
