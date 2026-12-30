@@ -786,7 +786,8 @@ const TabAdmin = (() => {
         type: 'button', 'aria-label': `Lembur ${g} ${on ? 'aktif' : 'nonaktif'}`, 'aria-pressed': String(on),
         style: `width:48px;height:48px;border-radius:50%;border:0;flex:none;cursor:pointer;color:#fff;display:grid;place-items:center;background:${on ? '#16a34a' : '#9ca3af'}`,
         onclick: () => ubahLembur(g, on)
-      }, h('span', { text: '⏻', style: 'font-size:24px;line-height:1' }));
+      });
+      tombol.innerHTML = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v8"/><path d="M6.6 6.8a8 8 0 1 0 10.8 0"/></svg>';
       return h('div', { class: 'baris' },
         h('div', { class: 'isi' },
           h('b', { text: g }),
