@@ -285,7 +285,7 @@ const TabAbsen = (() => {
       const lebih = kerja - targetMenit(s);
       const minL = st?.config?.min_lembur_menit ?? 30, maksL = (st?.config?.max_lembur_jam ?? 4) * 60;
       rows.push(baris('Durasi kerja (sementara)', F.menit(kerja)));
-      if (lebih >= minL) rows.push(baris('Estimasi lembur', F.menit(Math.min(lebih, maksL))));
+      if (lebih >= minL && st?.sesi?.lembur_aktif !== false) rows.push(baris('Estimasi lembur', F.menit(Math.min(lebih, maksL))));
     }
     rows.push(baris('Keterangan', kt || '-'));
 

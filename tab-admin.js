@@ -202,14 +202,14 @@ const TabAdmin = (() => {
     const shifts = D.shifts;
     const target = (shifts.find(s => s.id === x.shift_id)?.target_menit) || 540;
     const statusSel = pilihan([['SELESAI', 'Selesai (sudah pulang)'], ['LUPA_CHECKOUT', 'Lupa check-out'], ['AKTIF', 'Masih aktif']],
-      x.status === 'LUPA_CHECKOUT' ? 'SELESAI' : x.status);
+      'SELESAI');
     const shiftSel = pilihan(shifts.map(s => [s.id, s.name + (s.is_active ? '' : ' (nonaktif)')]), x.shift_id);
     const masuk = h('input', { class: 'input', type: 'datetime-local' });
     masuk.value = keLokal(x.check_in_at);
     const pulang = h('input', { class: 'input', type: 'datetime-local' });
-    pulang.value = x.check_out_at ? keLokal(x.check_out_at) : keLokal(Date.parse(x.check_in_at) + target * 60000);
+    pulang.value = x.check_out_at ? keLokal(x.check_out_at) : keLokal(Math.min(Date.parse(x.check_in_at) + target * 60000, Clock.now()));
     const barisPulang = baris('Jam pulang sebenarnya', pulang,
-      x.status === 'LUPA_CHECKOUT' ? 'Terisi otomatis sesuai target shift. Ubah ke jam pulang yang benar.' : null);
+      x.check_out_at ? null : 'Terisi otomatis sesuai target shift. Ubah ke jam pulang yang benar.');
     statusSel.addEventListener('change', () => { barisPulang.hidden = statusSel.value !== 'SELESAI'; });
     barisPulang.hidden = statusSel.value !== 'SELESAI';
     const alasan = h('textarea', { class: 'input', rows: '3', maxlength: '200', placeholder: 'Alasan koreksi (wajib)' });
@@ -232,7 +232,8 @@ const TabAdmin = (() => {
       if (!r) return;
       if (!r.ok) return (pesan.textContent = pesanGalat(r));
       tutup();
-      Toast.tampil(`Tersimpan · kerja ${F.menit(r.menit_kerja)}` + (r.menit_lembur > 0 ? ` · lembur ${F.menit(r.menit_lembur)}` : ''), 'ok');
+      if (st === 'SELESAI') Toast.tampil(`Tersimpan · kerja ${F.menit(r.menit_kerja)}` + (r.menit_lembur > 0 ? ` · lembur ${F.menit(r.menit_lembur)}` : ''), 'ok');
+      else Toast.tampil(st === 'AKTIF' ? 'Tersimpan, sesi masih berstatus Aktif (belum pulang)' : 'Tersimpan sebagai Lupa check-out', 'warn');
       muatKoreksi();
     };
 
@@ -482,6 +483,7 @@ const TabAdmin = (() => {
     const baru = !s;
     const nama = teksInput(s?.name, 'Contoh: GOKU Pagi', 30);
     const tipe = pilihan([['TETAP', 'Jam tetap (ada telat)'], ['FLEKSIBEL', 'Fleksibel (tanpa telat)']], s?.type || 'TETAP');
+    const grup = pilihan([['PROBOX', 'PROBOX'], ['GOKU', 'GOKU']], s?.grup || 'PROBOX');
     const mulai = h('input', { class: 'input', type: 'time' });
     mulai.value = s?.start_time ? s.start_time.slice(0, 5) : '08:00';
     const selesai = h('input', { class: 'input', type: 'time' });
@@ -514,7 +516,7 @@ const TabAdmin = (() => {
       const r = await kirim('rpc_admin_simpan_shift', {
         p_id: s?.id ?? null, p_name: nama.value.trim(), p_type: tipe.value,
         p_start: tipe.value === 'TETAP' ? mulai.value : null, p_end: tipe.value === 'TETAP' ? selesai.value : null,
-        p_target: menit, p_active: aktif.c.checked
+        p_target: menit, p_active: aktif.c.checked, p_grup: grup.value
       }, simpan, baru ? 'Tambah shift' : 'Simpan perubahan');
       if (!r) return;
       if (!r.ok) return (pesan.textContent = pesanGalat(r));
@@ -524,7 +526,8 @@ const TabAdmin = (() => {
     };
 
     const tutup = Sheet.buka(baru ? 'Tambah shift' : 'Edit shift', h('div', { class: 'form' },
-      baris('Nama shift', nama), baris('Tipe', tipe), barisJam, info,
+      baris('Nama shift', nama), baris('Tipe', tipe),
+      baris('Grup lembur', grup, 'Sakelar lembur di Pengaturan berlaku per grup.'), barisJam, info,
       baris('Target kerja (jam)', target, 'Dipakai untuk menghitung pulang cepat dan lembur.'),
       aktif.el,
       baru ? null : h('p', { class: 'muted small', text: 'Perubahan jam berlaku untuk absensi berikutnya. Riwayat yang sudah tercatat tidak berubah.' }),
@@ -680,7 +683,14 @@ const TabAdmin = (() => {
       } catch (e) { Toast.tampil('Gagal menyimpan. Cek internet.', 'bad'); }
     };
 
-    ganti(isi, 
+    const bannerMati = ['PROBOX', 'GOKU'].filter(g => d.lembur_aktif && d.lembur_aktif[g] === false).map(g => {
+      const w = d.waktu && d.waktu['lembur_' + g.toLowerCase()];
+      return h('div', { class: 'banner warn' }, ikon('alert'),
+        h('span', { text: `Lembur ${g} nonaktif${w ? ' sejak ' + F.tgl(w) + ' ' + F.jam(w) : ''}. Lembur yang sudah tercatat tetap bisa dibayar.` }));
+    });
+
+    ganti(isi,
+      ...bannerMati,
       pilihPeriode(M.list, M.periode, p => { M.periode = p; muatLembur(); }),
       h('div', { class: 'grid2' }, stat('Tarif per jam', rp(d.tarif)), stat('Total lembur', rp(total))),
       catatan ? h('p', { class: 'muted small', text: catatan }) : null,
@@ -751,8 +761,44 @@ const TabAdmin = (() => {
       tampilConfig();
     };
     const lokasi = C.data.locations || [];
-    ganti(isi, 
-      h('h3', { text: 'Aturan absensi', style: 'margin:0' }), form, pesan, simpan,
+
+    const ubahLembur = async (g, aktifSekarang) => {
+      const mau = !aktifSekarang;
+      const ok = await konfirmasi(mau ? `Nyalakan lembur ${g}?` : `Matikan lembur ${g}?`,
+        mau ? 'Berlaku untuk absensi setelah ini.'
+            : 'Berlaku untuk absensi setelah ini. Lembur yang sudah tercatat tidak berubah.',
+        mau ? 'Ya, nyalakan' : 'Ya, matikan');
+      if (!ok) return;
+      try {
+        const r = await panggil('rpc_owner_config', { p_config: { ['lembur_' + g.toLowerCase()]: mau ? '1' : '0' } });
+        if (!r.ok) return Toast.tampil(pesanGalat(r), 'bad');
+        C.data = r;
+        Toast.tampil(`Lembur ${g} ${mau ? 'dinyalakan' : 'dimatikan'}`, 'ok');
+        tampilConfig();
+      } catch (e) { Toast.tampil('Gagal menyimpan. Cek internet.', 'bad'); }
+    };
+    const kartuLembur = g => {
+      const key = 'lembur_' + g.toLowerCase();
+      const on = String(cfg[key] ?? '1') !== '0';
+      const w = C.data.waktu && C.data.waktu[key];
+      const daftar = (C.data.shifts || []).filter(x => x.grup === g).map(x => x.name).join(', ') || '-';
+      const tombol = h('button', {
+        type: 'button', 'aria-label': `Lembur ${g} ${on ? 'aktif' : 'nonaktif'}`, 'aria-pressed': String(on),
+        style: `width:48px;height:48px;border-radius:50%;border:0;flex:none;cursor:pointer;color:#fff;display:grid;place-items:center;background:${on ? '#16a34a' : '#9ca3af'}`,
+        onclick: () => ubahLembur(g, on)
+      }, h('span', { text: '⏻', style: 'font-size:24px;line-height:1' }));
+      return h('div', { class: 'baris' },
+        h('div', { class: 'isi' },
+          h('b', { text: g }),
+          h('span', { class: 'muted small', text: daftar }),
+          h('span', { class: `small ${on ? 't-teal' : 't-warn'}`, text: on ? 'Lembur aktif' : `Dimatikan${w ? ' ' + F.tgl(w) + ' ' + F.jam(w) : ''}` })),
+        tombol);
+    };
+
+    ganti(isi,
+      h('h3', { text: 'Lembur per grup', style: 'margin:0' }),
+      h('section', { class: 'card' }, kartuLembur('PROBOX'), kartuLembur('GOKU')),
+      h('h3', { text: 'Aturan absensi', style: 'margin:12px 0 0' }), form, pesan, simpan,
       h('h3', { text: 'Lokasi kantor', style: 'margin:12px 0 0' }),
       lokasi.length
         ? h('section', { class: 'card' }, lokasi.map(l => h('button', { class: 'baris item', type: 'button', onclick: () => formLokasi(l) },

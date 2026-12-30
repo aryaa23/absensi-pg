@@ -41,6 +41,7 @@ const TabRiwayat = (() => {
       baris('Jam kerja', x.status === 'AKTIF' ? 'Berjalan' : F.menit(x.menit_kerja)),
       baris('Telat', x.menit_telat > 0 ? F.menit(x.menit_telat) : 'Tidak telat', x.menit_telat > 0 ? 't-warn' : ''),
       baris('Lembur', x.menit_lembur > 0 ? '+' + F.menit(x.menit_lembur) : '—', x.menit_lembur > 0 ? 't-teal' : ''),
+      x.lembur_ditahan > 0 ? baris('Lembur nonaktif', `${F.menit(x.lembur_ditahan)} tidak dihitung`, 't-warn') : null,
       x.keterangan ? h('p', { class: 'muted', text: 'Keterangan: ' + x.keterangan }) : null,
       x.status === 'LUPA_CHECKOUT'
         ? h('div', { class: 'banner warn' }, ikon('alert'), h('span', { text: 'Kamu lupa Check-Out di sesi ini, jam kerja dihitung 0. Minta Admin mengoreksi jam pulang.' }))
@@ -97,7 +98,8 @@ const TabRiwayat = (() => {
                   h('div', { class: 'chips', style: 'margin-top:4px' },
                     x.status !== 'SELESAI' ? h('span', { class: `chip ${s.kelas}`, text: s.teks }) : null,
                     x.menit_telat > 0 ? h('span', { class: 'chip warn', text: `Telat ${F.menit(x.menit_telat)}` }) : null,
-                    x.menit_lembur > 0 ? h('span', { class: 'chip ok', text: `+${F.menit(x.menit_lembur)}` }) : null)),
+                    x.menit_lembur > 0 ? h('span', { class: 'chip ok', text: `+${F.menit(x.menit_lembur)}` }) : null,
+                    x.lembur_ditahan > 0 ? h('span', { class: 'chip mute', text: 'Lembur nonaktif' }) : null)),
                 h('div', { class: 'kanan' }, h('b', { text: x.status === 'AKTIF' ? '…' : F.menit(x.menit_kerja) }), ikon('chevron', 'muted')));
             })
           : h('div', { class: 'kosong' }, ikon('calendar'), h('p', { text: 'Belum ada absensi di periode ini.' })))
