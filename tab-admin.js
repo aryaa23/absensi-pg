@@ -27,8 +27,8 @@ const TabAdmin = (() => {
     NAMA_SUDAH_ADA: 'Nama sudah dipakai',
     PIN_SUDAH_DIPAKAI: 'PIN sudah dipakai akun lain, pilih PIN lain',
     TIDAK_BOLEH_UBAH_DIRI: 'Level dan status akunmu sendiri tidak bisa diubah',
-    PERIODE_BELUM_SELESAI: 'Periode ini belum selesai',
-    MASIH_ADA_SESI_AKTIF: 'Masih ada sesi absen aktif di periode ini',
+    PERIODE_BELUM_SELESAI: 'Belum waktunya. Bayar dibuka mulai hari terakhir periode',
+    MASIH_ADA_SESI_AKTIF: 'Karyawan ini masih punya sesi belum Check-Out. Tunggu pulang atau koreksi dulu',
     TIDAK_ADA_LEMBUR: 'Tidak ada lembur untuk dibayar',
     SUDAH_DIBAYAR: 'Sudah ditandai dibayar sebelumnya'
   };
@@ -670,7 +670,7 @@ const TabAdmin = (() => {
     const d = M.data;
     const bisa = d.bisa_dibayar && d.tarif > 0;
     const total = d.rekap.reduce((a, x) => a + Number(x.nominal), 0);
-    const catatan = !d.bisa_dibayar ? 'Periode ini masih berjalan. Lembur baru bisa ditandai dibayar setelah periode selesai.'
+    const catatan = !d.bisa_dibayar ? 'Periode ini masih berjalan. Lembur bisa ditandai dibayar mulai hari terakhir periode (akhir bulan).'
       : d.tarif <= 0 ? 'Tarif lembur masih Rp 0. Atur dulu di menu Pengaturan sebelum menandai pembayaran.' : null;
 
     const bayar = async x => {
