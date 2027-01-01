@@ -66,7 +66,7 @@ const PinLock = (() => {
 
   function init(onSukses) {
     berhasil = onSukses;
-    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', ''].forEach(k => {
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].forEach(k => {
       const b = document.createElement('button');
       b.textContent = k;
       if (k === '') { b.className = 'kosong'; b.disabled = true; b.setAttribute('aria-hidden', 'true'); }
