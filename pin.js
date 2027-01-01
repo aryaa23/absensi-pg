@@ -1,7 +1,7 @@
 // Layar kunci PIN: cukup ketik PIN lalu tekan ✓ (akun dikenali dari PIN-nya)
 const PinLock = (() => {
   const $ = id => document.getElementById(id);
-  let pin = '', sibuk = false, berhasil;
+  let pin = '', sibuk = false, berhasil, timerOtomatis;
 
   let panjangLama = 0;
   const pesan = (t, salah) => {
@@ -30,6 +30,7 @@ const PinLock = (() => {
     if (pin.length !== 4 && pin.length !== 6) { goyang(); return pesan('PIN harus 4 atau 6 angka', true); }
     sibuk = true;
     pesan('Memproses…');
+    $('loadingPin').hidden = false;
     try {
       const r = await rpc('rpc_login', { p_pin: pin, p_device: deviceToken() });
       pin = '';
@@ -46,6 +47,7 @@ const PinLock = (() => {
       pesan('Tidak bisa terhubung. Cek internet.', true);
     } finally {
       sibuk = false;
+      $('loadingPin').hidden = true;
     }
   }
 
@@ -53,23 +55,30 @@ const PinLock = (() => {
     if (sibuk) return;
     navigator.vibrate?.(15);
     if ($('pesan').classList.contains('salah')) $('pesan').classList.remove('salah');
+    clearTimeout(timerOtomatis);
     if (k === '⌫') pin = pin.slice(0, -1);
-    else if (k === '✓') return kirim();
     else if (pin.length < 6) pin += k;
     gambar();
+    // Otomatis masuk: PIN 6 angka langsung, PIN 4 angka tunggu sebentar siapa tahu lanjut 6
+    if (pin.length === 6) kirim();
+    else if (pin.length === 4) timerOtomatis = setTimeout(kirim, 700);
   }
 
   function init(onSukses) {
     berhasil = onSukses;
-    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', '✓'].forEach(k => {
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', ''].forEach(k => {
       const b = document.createElement('button');
       b.textContent = k;
-      if (k === '✓') b.className = 'ok';
+      if (k === '') { b.className = 'kosong'; b.disabled = true; b.setAttribute('aria-hidden', 'true'); }
       if (k === '⌫') b.className = 'hapus';
-      b.setAttribute('aria-label', k === '⌫' ? 'Hapus' : k === '✓' ? 'Masuk' : k);
+      b.setAttribute('aria-label', k === '⌫' ? 'Hapus' : k);
       b.onclick = () => tekan(k);
       $('keypad').append(b);
     });
+    const l = document.createElement('div');
+    l.id = 'loadingPin'; l.hidden = true;
+    l.innerHTML = '<div class="spinner"></div><p>Memproses…</p>';
+    document.body.append(l);
   }
 
   async function tampil(teks) {
